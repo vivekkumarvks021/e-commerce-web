@@ -27,4 +27,30 @@ export class TokenService {
       sessionStorage.removeItem(this.tokenKey);
     }
   }
+
+  isTokenValid(token: string): boolean {
+    try {
+      const parts = token.split('.');
+
+      if (parts.length !== 3 || parts.some((part) => !part)) {
+        return false;
+      }
+
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+
+      const payload = JSON.parse(atob(base64));
+
+      if (!payload || typeof payload !== 'object') {
+        return false;
+      }
+
+      if (payload.exp === undefined) {
+        return true;
+      }
+
+      return typeof payload.exp === 'number' && payload.exp * 1000 > Date.now();
+    } catch {
+      return false;
+    }
+  }
 }

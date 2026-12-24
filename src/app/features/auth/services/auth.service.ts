@@ -47,4 +47,19 @@ export class AuthService {
     this.tokenService.removeToken();
     this.token.set(null);
   }
+
+  getValidToken(): string | null {
+    const token = this.tokenService.getToken();
+
+    if (!token || !this.tokenService.isTokenValid(token)) {
+      this.logout();
+      return null;
+    }
+
+    return token;
+  }
+
+  hasValidSession(): boolean {
+    return !!this.getValidToken();
+  }
 }

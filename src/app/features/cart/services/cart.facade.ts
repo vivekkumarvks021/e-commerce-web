@@ -2,7 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import { Store } from '@ngrx/store';
 
 import { Product } from '@features/products/models/product.model';
-
+import { computed } from '@angular/core';
+import { selectCartState } from './../store/cart.reducer';
 import { cartActions } from '../store/cart.actions';
 
 import {
@@ -25,6 +26,30 @@ export class CartFacade {
   readonly subtotal = this.store.selectSignal(selectCartSubtotal);
 
   readonly isEmpty = this.store.selectSignal(selectIsCartEmpty);
+
+  private readonly state = this.store.selectSignal(selectCartState);
+
+  readonly isReady = computed(() => this.state().loaded);
+
+  readonly isLoading = computed(() => this.state().loading);
+
+  readonly isSaving = computed(() => this.state().pendingSaves > 0);
+
+  readonly loadError = computed(() => this.state().loadError);
+
+  readonly saveError = computed(() => this.state().saveError);
+
+  loadCart(): void {
+    this.store.dispatch(cartActions.loadCart());
+  }
+
+  resetCart(): void {
+    this.store.dispatch(cartActions.resetCart());
+  }
+
+  retrySave(): void {
+    this.store.dispatch(cartActions.retrySave());
+  }
 
   addProduct(product: Product): void {
     this.store.dispatch(cartActions.addProduct({ product }));

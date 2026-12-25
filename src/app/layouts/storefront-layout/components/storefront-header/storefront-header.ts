@@ -29,7 +29,9 @@ import { AuthService } from '@features/auth/services/auth.service';
 export class StorefrontHeader {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
+  readonly currentUser = this.authService.currentUser;
 
+  readonly isAdmin = this.authService.isAdmin;
   readonly searchControl = new FormControl('', {
     nonNullable: true,
   });

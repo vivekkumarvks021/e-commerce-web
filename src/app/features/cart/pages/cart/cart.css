@@ -1,0 +1,17 @@
+.cart-item {
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.cart-item:hover {
+  border-color: #c4b5fd;
+
+  box-shadow: 0 4px 20px rgba(124, 58, 237, 0.08);
+}
+
+.empty-cart-icon {
+  width: 64px;
+  height: 64px;
+  font-size: 64px;
+}

@@ -3,7 +3,9 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatSelectModule } from '@angular/material/select';
 
+import { AdminCategoryService, Category } from '../../services/admin-category';
 import { HttpErrorResponse } from '@angular/common/http';
 
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -16,7 +18,7 @@ import { finalize } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { environment } from '@env/environment';
-import { AdminProductService } from '../../services/admin-product.service';
+import { AdminProductService } from '../../services/admin-product';
 
 @Component({
   selector: 'app-add-product',
@@ -27,6 +29,7 @@ import { AdminProductService } from '../../services/admin-product.service';
     MatInputModule,
     MatIconModule,
     MatSnackBarModule,
+    MatSelectModule,
   ],
   templateUrl: './add-product.html',
 })
@@ -37,6 +40,7 @@ export class AddProduct implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly snackBar = inject(MatSnackBar);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly categoryService = inject(AdminCategoryService);
 
   // Form Mode
   readonly productId = this.route.snapshot.paramMap.get('productId');
@@ -59,6 +63,10 @@ export class AddProduct implements OnInit {
   readonly submitError = signal<string | null>(null);
   readonly loadError = signal<string | null>(null);
 
+  readonly categories = signal<Category[]>([]);
+  readonly isLoadingCategories = signal(false);
+  readonly categoryLoadError = signal<string | null>(null);
+
   // Reactive Form
   readonly productForm = this.fb.nonNullable.group({
     title: ['', [Validators.required, Validators.minLength(3)]],
@@ -77,6 +85,8 @@ export class AddProduct implements OnInit {
   }
 
   ngOnInit(): void {
+    this.loadCategories();
+
     if (this.isEditMode) {
       this.loadProduct();
     }
@@ -101,7 +111,7 @@ export class AddProduct implements OnInit {
             title: product.title,
             price: product.price,
             description: product.description,
-            category: product.category,
+            category: product.category.trim().toLowerCase(),
           });
 
           const baseUrl = environment.apiUrl.replace(/\/$/, '');
@@ -189,6 +199,11 @@ export class AddProduct implements OnInit {
       return;
     }
 
+    if (!this.categoryExists(category)) {
+      this.submitError.set('Please select a valid category.');
+      return;
+    }
+
     const formData = new FormData();
 
     formData.append('title', title.trim());
@@ -232,5 +247,31 @@ export class AddProduct implements OnInit {
     }
 
     return error instanceof Error ? error.message : fallback;
+  }
+
+  loadCategories(): void {
+    if (this.isLoadingCategories()) return;
+
+    this.isLoadingCategories.set(true);
+    this.categoryLoadError.set(null);
+
+    this.categoryService
+      .getCategories()
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoadingCategories.set(false)),
+      )
+      .subscribe({
+        next: (categories) => {
+          this.categories.set(categories);
+        },
+        error: (error: unknown) => {
+          this.categoryLoadError.set(this.getErrorMessage(error, 'Unable to load categories.'));
+        },
+      });
+  }
+
+  categoryExists(categoryName: string): boolean {
+    return this.categories().some((category) => category.categoryName === categoryName);
   }
 }

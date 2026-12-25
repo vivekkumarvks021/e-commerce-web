@@ -15,7 +15,7 @@ import { finalize } from 'rxjs';
 import { environment } from '@env/environment';
 import { Product } from '@features/products/models/product.model';
 
-import { AdminProductService } from '../../services/admin-product.service';
+import { AdminProductService } from '../../services/admin-product';
 
 @Component({
   selector: 'app-products',

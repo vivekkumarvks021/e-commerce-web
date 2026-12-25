@@ -22,4 +22,16 @@ export const STOREFRONT_ROUTES: Routes = [
     path: 'cart',
     loadComponent: () => import('@features/cart/pages/cart/cart').then((m) => m.Cart),
   },
+  {
+    path: 'checkout',
+    loadComponent: () =>
+      import('@features/checkout/pages/checkout/checkout').then((m) => m.Checkout),
+  },
+  {
+    path: 'order-confirmation/:orderId',
+    loadComponent: () =>
+      import('@features/orders/pages/order-confirmation/order-confirmation').then(
+        (m) => m.OrderConfirmation,
+      ),
+  },
 ];

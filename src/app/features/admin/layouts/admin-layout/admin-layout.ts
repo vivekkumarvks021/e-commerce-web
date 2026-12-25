@@ -32,6 +32,11 @@ export class AdminLayout {
       icon: 'inventory_2',
       route: '/admin/products',
     },
+    {
+      label: 'Categories',
+      icon: 'category',
+      route: '/admin/categories',
+    },
   ];
 
   toggleSidebar(): void {

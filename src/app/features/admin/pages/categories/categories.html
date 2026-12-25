@@ -1,0 +1,91 @@
+<section class="space-y-6">
+  <div>
+    <h1 class="text-3xl font-bold text-indigo-950">Category Management</h1>
+
+    <p class="mt-2 text-slate-500">Organize your products into categories.</p>
+  </div>
+
+  <div class="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+    <!-- Add Category -->
+    <div class="rounded-2xl bg-white p-6 shadow-sm">
+      <h2 class="mb-5 text-xl font-bold text-indigo-950">Add Category</h2>
+
+      <form [formGroup]="categoryForm" (ngSubmit)="addCategory()">
+        <mat-form-field appearance="outline" class="w-full">
+          <mat-label>Category Name</mat-label>
+
+          <input matInput formControlName="categoryName" placeholder="e.g. Electronics" />
+
+          <mat-error> Enter a valid category name (2–80 characters). </mat-error>
+        </mat-form-field>
+
+        @if (submitError()) {
+          <p class="mb-4 text-sm text-red-600">
+            {{ submitError() }}
+          </p>
+        }
+
+        <button
+          type="submit"
+          [disabled]="isSubmitting() || isLoading()"
+          class="flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-5 py-3 font-semibold text-white shadow-md disabled:opacity-50"
+        >
+          <mat-icon>add</mat-icon>
+
+          {{ isSubmitting() ? 'Adding...' : 'Add Category' }}
+        </button>
+      </form>
+    </div>
+
+    <!-- Category List -->
+    <div class="overflow-hidden rounded-2xl bg-white shadow-sm xl:col-span-2">
+      <div class="flex items-center justify-between border-b border-slate-100 p-6">
+        <h2 class="text-xl font-bold text-indigo-950">All Categories</h2>
+
+        <span class="rounded-full bg-violet-50 px-4 py-2 text-sm font-medium text-violet-700">
+          {{ categories().length }} Categories
+        </span>
+      </div>
+
+      @if (isLoading()) {
+        <p class="p-10 text-center text-slate-500">Loading categories...</p>
+      } @else if (loadError()) {
+        <div class="p-10 text-center">
+          <p class="text-red-600">{{ loadError() }}</p>
+
+          <button
+            type="button"
+            (click)="loadCategories()"
+            class="mt-3 font-semibold text-violet-600"
+          >
+            Retry
+          </button>
+        </div>
+      } @else if (!categories().length) {
+        <div class="p-12 text-center text-slate-500">No categories available.</div>
+      } @else {
+        @for (category of categories(); track category.categoryId) {
+          <div
+            class="flex items-center gap-4 border-b border-slate-100 px-6 py-4 hover:bg-violet-50/50"
+          >
+            <div
+              class="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-100 text-violet-600"
+            >
+              <mat-icon>category</mat-icon>
+            </div>
+
+            <div>
+              <p class="font-semibold capitalize text-slate-800">
+                {{ category.categoryName }}
+              </p>
+
+              <p class="mt-1 text-xs text-slate-400">
+                {{ category.categoryId }}
+              </p>
+            </div>
+          </div>
+        }
+      }
+    </div>
+  </div>
+</section>

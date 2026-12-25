@@ -9,3 +9,11 @@ body {
   margin: 0;
   font-family: Roboto, 'Helvetica Neue', sans-serif;
 }
+
+@theme {
+  --color-brand-primary: #7c3aed;
+  --color-brand-secondary: #312e81;
+  --color-brand-accent: #fbbf24;
+  --color-brand-background: #f8f7fc;
+  --color-brand-text: #1e293b;
+}

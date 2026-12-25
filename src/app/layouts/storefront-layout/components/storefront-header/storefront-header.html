@@ -1,0 +1,71 @@
+<header class="header-shell sticky top-0 z-50 shadow-lg">
+  <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
+    <!-- Logo -->
+    <a routerLink="/" class="flex items-center gap-3 text-xl font-bold">
+      <span class="logo-icon flex items-center">
+        <mat-icon>shopping_bag</mat-icon>
+      </span>
+
+      E-Commerce
+    </a>
+
+    <!-- Search Bar -->
+    <form
+      (ngSubmit)="onSearch()"
+      class="order-3 flex w-full items-center rounded-xl bg-white px-4 text-slate-800 md:order-none md:max-w-lg md:flex-1"
+    >
+      <input
+        type="search"
+        aria-label="Search products"
+        [formControl]="searchControl"
+        placeholder="Search products..."
+        class="w-full bg-transparent py-3 text-sm outline-none"
+      />
+
+      <button mat-icon-button type="submit" aria-label="Search">
+        <mat-icon>search</mat-icon>
+      </button>
+    </form>
+
+    <!-- Actions -->
+    <div class="flex items-center gap-3">
+      <a mat-icon-button routerLink="/cart" class="cart-icon" aria-label="Shopping cart">
+        <mat-icon>shopping_cart</mat-icon>
+      </a>
+
+      <button
+        mat-icon-button
+        class="header-icon"
+        [matMenuTriggerFor]="userMenu"
+        aria-label="User menu"
+      >
+        <mat-icon>account_circle</mat-icon>
+      </button>
+
+      <mat-menu #userMenu="matMenu">
+        <button mat-menu-item (click)="logout()">
+          <mat-icon>logout</mat-icon>
+          <span>Logout</span>
+        </button>
+      </mat-menu>
+    </div>
+  </div>
+
+  <!-- Navigation -->
+  <nav class="border-t border-white/10">
+    <div class="mx-auto flex max-w-7xl items-center gap-3 px-6 py-3">
+      <a
+        routerLink="/"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        class="nav-link text-sm"
+      >
+        Home
+      </a>
+
+      <a routerLink="/products" routerLinkActive="active" class="nav-link text-sm"> Products </a>
+
+      <a routerLink="/cart" routerLinkActive="active" class="nav-link text-sm"> Cart </a>
+    </div>
+  </nav>
+</header>

@@ -1,0 +1,32 @@
+.header-shell {
+  background: linear-gradient(110deg, #1e1b4b 0%, #312e81 50%, #6d28d9 100%);
+
+  color: white;
+}
+
+.logo-icon {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.header-icon {
+  color: white;
+}
+
+.cart-icon {
+  color: #fbbf24;
+}
+
+.nav-link {
+  color: #e0e7ff;
+  padding: 8px 18px;
+  border-radius: 20px;
+  transition: background-color 200ms ease;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  background: rgba(255, 255, 255, 0.18);
+  color: white;
+}

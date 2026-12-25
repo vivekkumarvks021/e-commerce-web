@@ -5,16 +5,21 @@ import { guestGuard } from '@core/guards/guest.guard';
 
 export const routes: Routes = [
   {
-    path: '',
-    pathMatch: 'full',
-    canActivate: [authGuard],
-    loadComponent: () => import('@features/home/pages/home/home').then((m) => m.Home),
-  },
-  {
     path: 'auth',
     canActivate: [guestGuard],
     canActivateChild: [guestGuard],
     loadChildren: () => import('@features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
+  },
+  {
+    path: '',
+    canActivate: [authGuard],
+    canActivateChild: [authGuard],
+
+    loadComponent: () =>
+      import('@layouts/storefront-layout/storefront-layout').then((m) => m.StorefrontLayout),
+
+    loadChildren: () =>
+      import('@layouts/storefront-layout/storefront.routes').then((m) => m.STOREFRONT_ROUTES),
   },
   {
     path: '**',

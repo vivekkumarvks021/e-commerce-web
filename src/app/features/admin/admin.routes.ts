@@ -19,6 +19,14 @@ export const adminRoutes: Routes = [
         path: 'products',
         loadComponent: () => import('./pages/products/products').then((m) => m.Products),
       },
+      {
+        path: 'products/new',
+        loadComponent: () => import('./pages/add-product/add-product').then((m) => m.AddProduct),
+      },
+      {
+        path: 'products/:productId/edit',
+        loadComponent: () => import('./pages/add-product/add-product').then((m) => m.AddProduct),
+      },
     ],
   },
 ];

@@ -1,0 +1,236 @@
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import { HttpErrorResponse } from '@angular/common/http';
+
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatIconModule } from '@angular/material/icon';
+
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
+
+import { finalize } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { environment } from '@env/environment';
+import { AdminProductService } from '../../services/admin-product.service';
+
+@Component({
+  selector: 'app-add-product',
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatFormFieldModule,
+    MatInputModule,
+    MatIconModule,
+    MatSnackBarModule,
+  ],
+  templateUrl: './add-product.html',
+})
+export class AddProduct implements OnInit {
+  private readonly fb = inject(FormBuilder);
+  private readonly productService = inject(AdminProductService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
+
+  // Form Mode
+  readonly productId = this.route.snapshot.paramMap.get('productId');
+
+  readonly isEditMode = this.productId !== null;
+
+  // Loading State
+  readonly isLoadingProduct = signal(false);
+  readonly isSubmitting = signal(false);
+
+  // Image State
+  readonly selectedImage = signal<File | null>(null);
+  readonly imagePreview = signal<string | null>(null);
+  readonly existingImage = signal<string | null>(null);
+
+  readonly displayedImage = computed(() => this.imagePreview() ?? this.existingImage());
+
+  // Error State
+  readonly imageError = signal<string | null>(null);
+  readonly submitError = signal<string | null>(null);
+  readonly loadError = signal<string | null>(null);
+
+  // Reactive Form
+  readonly productForm = this.fb.nonNullable.group({
+    title: ['', [Validators.required, Validators.minLength(3)]],
+
+    price: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]],
+
+    description: ['', [Validators.required, Validators.pattern(/\S/)]],
+
+    category: ['', [Validators.required, Validators.pattern(/\S/)]],
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.releasePreview();
+    });
+  }
+
+  ngOnInit(): void {
+    if (this.isEditMode) {
+      this.loadProduct();
+    }
+  }
+
+  // Load Existing Product
+  loadProduct(): void {
+    if (!this.productId || this.isLoadingProduct()) return;
+
+    this.isLoadingProduct.set(true);
+    this.loadError.set(null);
+
+    this.productService
+      .getProduct(this.productId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isLoadingProduct.set(false)),
+      )
+      .subscribe({
+        next: (product) => {
+          this.productForm.patchValue({
+            title: product.title,
+            price: product.price,
+            description: product.description,
+            category: product.category,
+          });
+
+          const baseUrl = environment.apiUrl.replace(/\/$/, '');
+          const imagePath = product.productImage.replace(/^\/+/, '');
+
+          this.existingImage.set(`${baseUrl}/${imagePath}`);
+        },
+
+        error: (error: unknown) => {
+          this.loadError.set(this.getErrorMessage(error, 'Unable to load product.'));
+        },
+      });
+  }
+
+  // Image Selection
+  onImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+
+    this.clearImage();
+
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+
+    if (!allowedTypes.includes(file.type)) {
+      this.imageError.set('Only JPEG, PNG and WebP are allowed.');
+      input.value = '';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.imageError.set('Image size must not exceed 5 MB.');
+      input.value = '';
+      return;
+    }
+
+    this.selectedImage.set(file);
+    this.imagePreview.set(URL.createObjectURL(file));
+  }
+
+  removeImage(input: HTMLInputElement): void {
+    this.clearImage();
+    input.value = '';
+  }
+
+  private releasePreview(): void {
+    const preview = this.imagePreview();
+
+    if (preview) {
+      URL.revokeObjectURL(preview);
+    }
+  }
+
+  private clearImage(): void {
+    this.releasePreview();
+
+    this.selectedImage.set(null);
+    this.imagePreview.set(null);
+    this.imageError.set(null);
+  }
+
+  // Submit Product
+  onSubmit(): void {
+    if (this.isSubmitting() || this.isLoadingProduct() || this.loadError()) {
+      return;
+    }
+
+    this.submitError.set(null);
+    this.productForm.markAllAsTouched();
+
+    const image = this.selectedImage();
+
+    if (!this.isEditMode && !image) {
+      this.imageError.set('Product image is required.');
+      return;
+    }
+
+    if (this.productForm.invalid || this.imageError()) return;
+
+    const { title, price, description, category } = this.productForm.getRawValue();
+
+    if (title.trim().length < 3) {
+      this.submitError.set('Product title must contain at least 3 characters.');
+      return;
+    }
+
+    const formData = new FormData();
+
+    formData.append('title', title.trim());
+    formData.append('price', price.trim());
+    formData.append('description', description.trim());
+    formData.append('category', category.trim());
+
+    if (image) {
+      formData.append('productImage', image);
+    }
+
+    this.isSubmitting.set(true);
+
+    const request$ = this.productId
+      ? this.productService.updateProduct(this.productId, formData)
+      : this.productService.addProduct(formData);
+
+    request$
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.isSubmitting.set(false)),
+      )
+      .subscribe({
+        next: (response) => {
+          this.snackBar.open(response.message, 'Close', {
+            duration: 3000,
+          });
+
+          this.router.navigate(['/admin/products']);
+        },
+
+        error: (error: unknown) => {
+          this.submitError.set(this.getErrorMessage(error, 'Unable to save product.'));
+        },
+      });
+  }
+
+  private getErrorMessage(error: unknown, fallback: string): string {
+    if (error instanceof HttpErrorResponse && typeof error.error?.message === 'string') {
+      return error.error.message;
+    }
+
+    return error instanceof Error ? error.message : fallback;
+  }
+}

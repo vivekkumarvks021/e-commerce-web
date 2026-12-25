@@ -1,0 +1,141 @@
+<div class="flex min-h-screen bg-[#f5f4fa]">
+  <!-- Mobile Overlay -->
+  @if (mobileMenuOpen()) {
+    <button
+      type="button"
+      aria-label="Close sidebar"
+      class="fixed inset-0 z-40 bg-black/50 lg:hidden"
+      (click)="closeMobileMenu()"
+    ></button>
+  }
+
+  <!-- Sidebar -->
+  <aside
+    class="fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col bg-linear-to-b from-[#201d49] to-[#38277d] text-white transition-all duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0"
+    [class]="
+      (mobileMenuOpen() ? 'translate-x-0' : '-translate-x-full') +
+      ' ' +
+      (sidebarCollapsed() ? 'lg:w-20' : 'lg:w-64')
+    "
+  >
+    <!-- Logo -->
+    <div class="flex h-20 items-center gap-3 overflow-hidden border-b border-white/10 px-5">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+        <mat-icon class="text-amber-400">shopping_bag</mat-icon>
+      </div>
+
+      <div [class]="sidebarCollapsed() ? 'lg:hidden' : ''">
+        <h2 class="whitespace-nowrap text-lg font-bold">E-Commerce</h2>
+
+        <p class="text-xs text-violet-200">Admin Panel</p>
+      </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="flex-1 space-y-2 overflow-y-auto px-3 py-6">
+      @for (item of menuItems; track item.route) {
+        <a
+          [routerLink]="item.route"
+          routerLinkActive="active-menu"
+          [attr.aria-label]="item.label"
+          [attr.title]="item.label"
+          (click)="closeMobileMenu()"
+          class="flex items-center gap-3 rounded-xl px-4 py-3 text-violet-100 transition-colors hover:bg-white/10"
+        >
+          <mat-icon class="shrink-0">
+            {{ item.icon }}
+          </mat-icon>
+
+          <span
+            class="whitespace-nowrap font-medium"
+            [class]="sidebarCollapsed() ? 'lg:hidden' : ''"
+          >
+            {{ item.label }}
+          </span>
+        </a>
+      }
+    </nav>
+
+    <!-- Bottom Actions -->
+    <div class="space-y-2 border-t border-white/10 p-3">
+      <a
+        routerLink="/"
+        aria-label="View Store"
+        title="View Store"
+        class="flex items-center gap-3 rounded-xl px-4 py-3 hover:bg-white/10"
+      >
+        <mat-icon class="shrink-0">storefront</mat-icon>
+
+        <span [class]="sidebarCollapsed() ? 'lg:hidden' : ''"> View Store </span>
+      </a>
+
+      <button
+        type="button"
+        aria-label="Logout"
+        title="Logout"
+        (click)="logout()"
+        class="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-red-200 hover:bg-red-500/20"
+      >
+        <mat-icon class="shrink-0">logout</mat-icon>
+
+        <span [class]="sidebarCollapsed() ? 'lg:hidden' : ''"> Logout </span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <div class="min-w-0 flex-1">
+    <!-- Header -->
+    <header
+      class="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm lg:px-8"
+    >
+      <div class="flex items-center gap-4">
+        <!-- Desktop Toggle -->
+        <button
+          type="button"
+          aria-label="Toggle sidebar"
+          (click)="toggleSidebar()"
+          class="hidden h-10 w-10 items-center justify-center rounded-lg bg-violet-50 text-violet-700 hover:bg-violet-100 lg:flex"
+        >
+          <mat-icon>
+            {{ sidebarCollapsed() ? 'menu_open' : 'menu' }}
+          </mat-icon>
+        </button>
+
+        <!-- Mobile Toggle -->
+        <button
+          type="button"
+          aria-label="Open sidebar"
+          (click)="toggleMobileMenu()"
+          class="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-50 text-violet-700 lg:hidden"
+        >
+          <mat-icon>menu</mat-icon>
+        </button>
+
+        <h1 class="text-lg font-bold text-indigo-950">Admin Panel</h1>
+      </div>
+
+      <!-- Logged In User -->
+      <div class="flex items-center gap-3">
+        <div
+          class="flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-indigo-500 to-violet-600 text-white"
+        >
+          <mat-icon>person</mat-icon>
+        </div>
+
+        <div class="hidden sm:block">
+          <p class="font-semibold text-slate-800">
+            {{ currentUser()?.name }}
+          </p>
+
+          <p class="text-xs text-violet-600">Administrator</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Child Routes -->
+    <main class="p-4 lg:p-8">
+      <router-outlet />
+    </main>
+  </div>
+</div>

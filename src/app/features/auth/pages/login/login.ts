@@ -52,7 +52,8 @@ export class Login {
       )
       .subscribe({
         next: () => {
-          void this.router.navigateByUrl('/');
+          const redirectUrl = this.authService.isAdmin() ? '/admin/dashboard' : '/';
+          this.router.navigate([redirectUrl]);
         },
         error: (error: unknown) => {
           if (error instanceof HttpErrorResponse) {

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { adminGuard } from '@core/guards/admin.guard';
 
 import { authGuard } from '@core/guards/auth.guard';
 import { guestGuard } from '@core/guards/guest.guard';
@@ -20,6 +21,12 @@ export const routes: Routes = [
 
     loadChildren: () =>
       import('@layouts/storefront-layout/storefront.routes').then((m) => m.STOREFRONT_ROUTES),
+  },
+  {
+    path: 'admin',
+    canActivate: [adminGuard],
+    canActivateChild: [adminGuard],
+    loadChildren: () => import('@features/admin/admin.routes').then((m) => m.adminRoutes),
   },
   {
     path: '**',

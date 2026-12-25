@@ -1,36 +1,33 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
-
 import { HttpErrorResponse } from '@angular/common/http';
-
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-
 import { ActivatedRoute, Router } from '@angular/router';
-
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-
 import { debounceTime, finalize, map } from 'rxjs';
-
 import { MatIconModule } from '@angular/material/icon';
-
 import { ProductService } from '../../services/product.service';
 import { Product } from '../../models/product.model';
-
 import { ProductCard } from '../../components/product-card/product-card';
-
 import { ProductCardSkeleton } from '../../components/product-card-skeleton/product-card-skeleton';
+import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 
 type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'name-asc';
 
 @Component({
   selector: 'app-product-list',
-  imports: [ReactiveFormsModule, MatIconModule, ProductCard, ProductCardSkeleton],
+  imports: [
+    ReactiveFormsModule,
+    MatIconModule,
+    ProductCard,
+    ProductCardSkeleton,
+    MatPaginatorModule,
+  ],
   templateUrl: './product-list.html',
   styleUrl: './product-list.css',
 })
 export class ProductList implements OnInit {
   private readonly productService = inject(ProductService);
   private readonly destroyRef = inject(DestroyRef);
-
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -43,6 +40,11 @@ export class ProductList implements OnInit {
   readonly searchTerm = signal('');
   readonly selectedCategory = signal('');
   readonly sortBy = signal<SortOption>('newest');
+
+  // Pagination State
+  readonly pageIndex = signal(0);
+  readonly pageSize = signal(6);
+  readonly pageSizeOptions = [6, 12, 24];
 
   readonly searchControl = new FormControl('', {
     nonNullable: true,
@@ -94,6 +96,12 @@ export class ProductList implements OnInit {
     }
   });
 
+  readonly paginatedProducts = computed(() => {
+    const startIndex = this.pageIndex() * this.pageSize();
+    const endIndex = startIndex + this.pageSize();
+    return this.filteredProducts().slice(startIndex, endIndex);
+  });
+
   ngOnInit(): void {
     this.loadProducts();
     this.initializeSearch();
@@ -103,8 +111,11 @@ export class ProductList implements OnInit {
     // Handle search from header or URL
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const search = params.get('search') ?? '';
+      const category = params.get('category') ?? '';
 
       this.searchTerm.set(search);
+      this.selectedCategory.set(category);
+      this.pageIndex.set(0);
 
       this.searchControl.setValue(search, {
         emitEvent: false,
@@ -120,7 +131,7 @@ export class ProductList implements OnInit {
       )
       .subscribe((search) => {
         this.searchTerm.set(search);
-
+        this.pageIndex.set(0);
         void this.router.navigate([], {
           relativeTo: this.route,
           queryParams: {
@@ -132,12 +143,9 @@ export class ProductList implements OnInit {
       });
   }
 
-  selectCategory(category: string): void {
-    this.selectedCategory.set(category);
-  }
-
   changeSort(value: string): void {
     this.sortBy.set(value as SortOption);
+    this.pageIndex.set(0);
   }
 
   clearFilters(): void {
@@ -145,10 +153,14 @@ export class ProductList implements OnInit {
     this.searchTerm.set('');
     this.selectedCategory.set('');
     this.sortBy.set('newest');
+    this.pageIndex.set(0);
 
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { search: null },
+      queryParams: {
+        search: null,
+        category: null,
+      },
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
@@ -171,6 +183,7 @@ export class ProductList implements OnInit {
       .subscribe({
         next: (products) => {
           this.products.set(products);
+          this.pageIndex.set(0);
         },
 
         error: (error: unknown) => {
@@ -183,5 +196,29 @@ export class ProductList implements OnInit {
           }
         },
       });
+  }
+
+  onPageChange(event: PageEvent): void {
+    if (this.pageSize() !== event.pageSize) {
+      this.pageSize.set(event.pageSize);
+      this.pageIndex.set(0);
+      return;
+    }
+
+    this.pageIndex.set(event.pageIndex);
+  }
+
+  selectCategory(category: string): void {
+    this.selectedCategory.set(category);
+    this.pageIndex.set(0);
+
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        category: category || null,
+      },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 }

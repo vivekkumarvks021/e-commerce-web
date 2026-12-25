@@ -29,7 +29,13 @@
     </span>
 
     <h2 class="line-clamp-1 text-lg font-semibold text-brand-text">
-      {{ product().title }}
+      <a
+        [routerLink]="['/products', product().productId]"
+        queryParamsHandling="preserve"
+        class="hover:text-brand-primary"
+      >
+        {{ product().title }}
+      </a>
     </h2>
 
     <p class="mt-2 line-clamp-2 text-sm text-slate-500">

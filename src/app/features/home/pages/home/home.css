@@ -1,0 +1,18 @@
+.hero-banner {
+  background: linear-gradient(120deg, #1e1b4b 0%, #4338ca 50%, #7c3aed 100%);
+
+  box-shadow: 0 12px 30px rgba(49, 46, 129, 0.15);
+}
+
+.category-card {
+  transition:
+    transform 200ms ease,
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+}
+
+.category-card:hover {
+  transform: translateY(-4px);
+  border-color: #c4b5fd;
+  box-shadow: 0 8px 25px rgba(124, 58, 237, 0.1);
+}

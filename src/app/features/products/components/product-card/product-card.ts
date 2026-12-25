@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { MatIconModule } from '@angular/material/icon';
-
+import { getProductImageUrl } from '../../utils/product-image.util';
 import { Product } from '../../models/product.model';
 import { environment } from '@env/environment';
+import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-product-card',
-  imports: [MatIconModule],
+  imports: [MatIconModule, RouterLink],
   templateUrl: './product-card.html',
   styleUrl: './product-card.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -21,21 +22,7 @@ export class ProductCard {
 
   private readonly failedImageUrl = signal('');
 
-  readonly imageUrl = computed(() => {
-    const imagePath = this.product().productImage;
-
-    if (!imagePath) {
-      return '';
-    }
-
-    const fileName = imagePath.replace(/\\/g, '/').split('/').pop();
-
-    if (!fileName || fileName === '.' || fileName === '..') {
-      return '';
-    }
-
-    return `${environment.apiUrl}/public/images/${encodeURIComponent(fileName)}`;
-  });
+  readonly imageUrl = computed(() => getProductImageUrl(this.product().productImage));
 
   readonly showImage = computed(
     () => !!this.imageUrl() && this.failedImageUrl() !== this.imageUrl(),

@@ -112,7 +112,7 @@
         </div>
 
         <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          @for (product of filteredProducts(); track product.productId) {
+          @for (product of paginatedProducts(); track product.productId) {
             <app-product-card [product]="product" />
           } @empty {
             <div
@@ -134,6 +134,20 @@
             </div>
           }
         </div>
+
+        @if (filteredProducts().length > 0) {
+          <div class="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <mat-paginator
+              [length]="filteredProducts().length"
+              [pageIndex]="pageIndex()"
+              [pageSize]="pageSize()"
+              [pageSizeOptions]="pageSizeOptions"
+              [showFirstLastButtons]="true"
+              (page)="onPageChange($event)"
+              aria-label="Product pagination"
+            />
+          </div>
+        }
       }
     </div>
   </div>

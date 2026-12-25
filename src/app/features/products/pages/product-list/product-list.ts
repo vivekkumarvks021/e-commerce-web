@@ -10,7 +10,7 @@ import { Product } from '../../models/product.model';
 import { ProductCard } from '../../components/product-card/product-card';
 import { ProductCardSkeleton } from '../../components/product-card-skeleton/product-card-skeleton';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-
+import { CartFacade } from '@features/cart/services/cart.facade';
 type SortOption = 'newest' | 'price-asc' | 'price-desc' | 'name-asc';
 
 @Component({
@@ -51,6 +51,7 @@ export class ProductList implements OnInit {
   });
 
   readonly skeletonItems = Array.from({ length: 8 }, (_, index) => index);
+  private readonly cartFacade = inject(CartFacade);
 
   // Available Categories
   readonly categories = computed(() => {
@@ -220,5 +221,9 @@ export class ProductList implements OnInit {
       queryParamsHandling: 'merge',
       replaceUrl: true,
     });
+  }
+
+  onAddToCart(product: Product): void {
+    this.cartFacade.addProduct(product);
   }
 }

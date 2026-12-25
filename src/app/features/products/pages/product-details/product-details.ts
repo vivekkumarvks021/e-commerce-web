@@ -31,6 +31,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Product } from '../../models/product.model';
 import { ProductService } from '../../services/product.service';
 import { getProductImageUrl } from '../../utils/product-image.util';
+import { CartFacade } from '@features/cart/services/cart.facade';
 
 @Component({
   selector: 'app-product-details',
@@ -57,6 +58,8 @@ export class ProductDetails implements OnInit {
   readonly showImage = computed(
     () => !!this.imageUrl() && this.failedImageUrl() !== this.imageUrl(),
   );
+
+  private readonly cartFacade = inject(CartFacade);
 
   ngOnInit(): void {
     const productId$ = this.route.paramMap.pipe(
@@ -109,5 +112,13 @@ export class ProductDetails implements OnInit {
 
   onImageError(): void {
     this.failedImageUrl.set(this.imageUrl());
+  }
+
+  onAddToCart(): void {
+    const product = this.product();
+
+    if (product) {
+      this.cartFacade.addProduct(product);
+    }
   }
 }

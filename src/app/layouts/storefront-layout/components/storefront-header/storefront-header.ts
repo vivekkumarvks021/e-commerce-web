@@ -7,7 +7,9 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
+import { CartFacade } from '@features/cart/services/cart.facade';
 
+import { MatBadgeModule } from '@angular/material/badge';
 import { AuthService } from '@features/auth/services/auth.service';
 
 @Component({
@@ -19,6 +21,7 @@ import { AuthService } from '@features/auth/services/auth.service';
     MatIconModule,
     MatButtonModule,
     MatMenuModule,
+    MatBadgeModule,
   ],
   templateUrl: './storefront-header.html',
   styleUrl: './storefront-header.css',
@@ -30,7 +33,9 @@ export class StorefrontHeader {
   readonly searchControl = new FormControl('', {
     nonNullable: true,
   });
+  private readonly cartFacade = inject(CartFacade);
 
+  readonly cartCount = this.cartFacade.count;
   onSearch(): void {
     const search = this.searchControl.value.trim();
 

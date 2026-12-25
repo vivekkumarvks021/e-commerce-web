@@ -21,7 +21,7 @@ import { ProductService } from '@features/products/services/product.service';
 import { ProductCard } from '@features/products/components/product-card/product-card';
 
 import { ProductCardSkeleton } from '@features/products/components/product-card-skeleton/product-card-skeleton';
-
+import { CartFacade } from '@features/cart/services/cart.facade';
 import { getProductImageUrl } from '@features/products/utils/product-image.util';
 
 @Component({
@@ -34,6 +34,7 @@ import { getProductImageUrl } from '@features/products/utils/product-image.util'
 export class Home implements OnInit {
   private readonly productService = inject(ProductService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cartFacade = inject(CartFacade);
 
   readonly products = signal<Product[]>([]);
   readonly isLoading = signal(false);
@@ -100,5 +101,9 @@ export class Home implements OnInit {
           }
         },
       });
+  }
+
+  onAddToCart(product: Product): void {
+    this.cartFacade.addProduct(product);
   }
 }

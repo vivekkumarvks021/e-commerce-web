@@ -120,7 +120,11 @@
     } @else {
       <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         @for (product of latestProducts(); track product.productId) {
-          <app-product-card [product]="product" />
+          <app-product-card
+            [product]="product"
+            [cartEnabled]="true"
+            (addToCart)="onAddToCart($event)"
+          />
         } @empty {
           <div class="col-span-full rounded-xl bg-white p-10 text-center">
             <p class="text-slate-500">No products available.</p>

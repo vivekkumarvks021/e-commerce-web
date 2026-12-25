@@ -105,8 +105,8 @@
           <!-- Add to Cart -->
           <button
             type="button"
-            disabled
-            class="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-6 py-4 font-semibold text-white disabled:opacity-60"
+            (click)="onAddToCart()"
+            class="mt-8 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-6 py-4 font-semibold text-white hover:bg-violet-800"
           >
             <mat-icon>shopping_cart</mat-icon>
             Add to cart

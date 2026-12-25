@@ -29,8 +29,19 @@
 
     <!-- Actions -->
     <div class="flex items-center gap-3">
-      <a mat-icon-button routerLink="/cart" class="cart-icon" aria-label="Shopping cart">
-        <mat-icon>shopping_cart</mat-icon>
+      <a
+        mat-icon-button
+        routerLink="/cart"
+        class="cart-icon"
+        [attr.aria-label]="'Shopping cart, ' + cartCount() + ' items'"
+      >
+        <mat-icon
+          [matBadge]="cartCount()"
+          [matBadgeHidden]="cartCount() === 0"
+          matBadgeSize="small"
+        >
+          shopping_cart
+        </mat-icon>
       </a>
 
       <button

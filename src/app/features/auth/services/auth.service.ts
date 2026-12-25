@@ -6,6 +6,7 @@ import { environment } from '@env/environment';
 import { TokenService } from '@core/services/token.service';
 
 import { LoginRequest, LoginResponse, RegisterRequest, AuthResponse } from '../models/auth.model';
+import { CartFacade } from '@features/cart/services/cart.facade';
 
 @Injectable({
   providedIn: 'root',
@@ -13,7 +14,7 @@ import { LoginRequest, LoginResponse, RegisterRequest, AuthResponse } from '../m
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly tokenService = inject(TokenService);
-
+  private readonly cartFacade = inject(CartFacade);
   private readonly apiUrl = environment.apiUrl;
 
   private readonly token = signal<string | null>(this.tokenService.getToken());
@@ -46,6 +47,7 @@ export class AuthService {
   logout(): void {
     this.tokenService.removeToken();
     this.token.set(null);
+    this.cartFacade.clearCart();
   }
 
   getValidToken(): string | null {

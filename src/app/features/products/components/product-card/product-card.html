@@ -1,0 +1,55 @@
+<article
+  class="product-card flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white"
+>
+  <!-- Product Image -->
+  <div class="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-violet-50">
+    @if (showImage()) {
+      <img
+        [src]="imageUrl()"
+        [alt]="product().title"
+        (error)="onImageError()"
+        loading="lazy"
+        decoding="async"
+        class="product-image h-full w-full object-contain p-4"
+      />
+    } @else {
+      <div class="flex flex-col items-center gap-2 text-slate-400">
+        <mat-icon>image_not_supported</mat-icon>
+        <span class="text-xs">Image unavailable</span>
+      </div>
+    }
+  </div>
+
+  <!-- Product Information -->
+  <div class="flex flex-1 flex-col p-4">
+    <span
+      class="mb-3 w-fit rounded-full bg-violet-100 px-3 py-1 text-xs font-medium text-violet-700"
+    >
+      {{ product().category }}
+    </span>
+
+    <h2 class="line-clamp-1 text-lg font-semibold text-brand-text">
+      {{ product().title }}
+    </h2>
+
+    <p class="mt-2 line-clamp-2 text-sm text-slate-500">
+      {{ product().description }}
+    </p>
+
+    <!-- Product Price -->
+    <div class="mt-auto pt-5">
+      <span class="text-2xl font-bold text-brand-primary"> ₹{{ product().price }} </span>
+    </div>
+
+    <!-- Add to Cart -->
+    <button
+      type="button"
+      [disabled]="!cartEnabled()"
+      (click)="onAddToCart()"
+      class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 py-3 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      <mat-icon>shopping_cart</mat-icon>
+      Add to cart
+    </button>
+  </div>
+</article>

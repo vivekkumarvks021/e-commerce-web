@@ -34,10 +34,18 @@ export class MyOrders implements OnInit {
   readonly totalOrders = signal(0);
 
   readonly statusClasses: Record<OrderStatus, string> = {
-    PLACED: 'bg-indigo-100 text-indigo-700',
+    PLACED: 'bg-amber-100 text-amber-700',
+
     CONFIRMED: 'bg-blue-100 text-blue-700',
-    SHIPPED: 'bg-amber-100 text-amber-700',
-    DELIVERED: 'bg-green-100 text-green-700',
+
+    PROCESSING: 'bg-violet-100 text-violet-700',
+
+    SHIPPED: 'bg-cyan-100 text-cyan-700',
+
+    OUT_FOR_DELIVERY: 'bg-orange-100 text-orange-700',
+
+    DELIVERED: 'bg-emerald-100 text-emerald-700',
+
     CANCELLED: 'bg-red-100 text-red-700',
   };
 

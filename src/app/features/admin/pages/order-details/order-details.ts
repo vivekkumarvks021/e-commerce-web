@@ -4,7 +4,7 @@ import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
 
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
-import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { MatIconModule } from '@angular/material/icon';
 
@@ -15,12 +15,20 @@ import { BehaviorSubject, catchError, combineLatest, finalize, of, switchMap } f
 import { OrderService } from '@features/orders/services/order';
 
 import { OrderResponse, OrderStatus } from '@features/orders/models/order.model';
-
+import { OrderTracking } from '@shared/components/order-tracking/order-tracking';
 type OrderDetailsModel = NonNullable<OrderResponse['order']>;
 
 @Component({
   selector: 'app-order-details',
-  imports: [CurrencyPipe, DatePipe, TitleCasePipe, RouterLink, ReactiveFormsModule, MatIconModule],
+  imports: [
+    CurrencyPipe,
+    DatePipe,
+    TitleCasePipe,
+    RouterLink,
+    ReactiveFormsModule,
+    MatIconModule,
+    OrderTracking,
+  ],
   templateUrl: './order-details.html',
   styleUrl: './order-details.css',
 })
@@ -42,6 +50,22 @@ export class OrderDetails {
   });
 
   private readonly refresh$ = new BehaviorSubject<void>(undefined);
+  readonly shipmentForm = new FormGroup({
+    courierName: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(100)],
+    }),
+
+    trackingNumber: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(150)],
+    }),
+
+    estimatedDeliveryDate: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
+  });
 
   constructor(
     private readonly orderService: OrderService,
@@ -105,12 +129,20 @@ export class OrderDetails {
       return;
     }
 
+    if (status === 'SHIPPED' && this.shipmentForm.invalid) {
+      this.shipmentForm.markAllAsTouched();
+
+      return;
+    }
+
+    const shipment = status === 'SHIPPED' ? this.shipmentForm.getRawValue() : undefined;
+
     this.isUpdating.set(true);
     this.updateError.set(null);
     this.successMessage.set(null);
 
     this.orderService
-      .updateOrderStatus(order.orderId, status)
+      .updateOrderStatus(order.orderId, status, shipment)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
 
@@ -125,6 +157,8 @@ export class OrderDetails {
           }
 
           this.successMessage.set(response.message);
+
+          this.shipmentForm.reset();
 
           this.loadOrder();
         },

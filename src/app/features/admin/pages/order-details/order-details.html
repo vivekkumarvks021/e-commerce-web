@@ -1,4 +1,5 @@
 <section class="space-y-6">
+  <!-- Back Navigation -->
   <a
     routerLink="/admin/orders"
     class="inline-flex items-center gap-2 font-semibold text-violet-600"
@@ -7,12 +8,17 @@
     Back to Orders
   </a>
 
+  <!-- Loading State -->
   @if (isLoading()) {
     <div class="rounded-2xl bg-white p-12 text-center">Loading order details...</div>
+  }
 
-  } @else if (error()) {
+  <!-- Error State -->
+  @else if (error()) {
     <div class="rounded-2xl bg-white p-12 text-center">
-      <p class="text-red-600">{{ error() }}</p>
+      <p class="text-red-600">
+        {{ error() }}
+      </p>
 
       <button type="button" (click)="loadOrder()" class="mt-4 font-semibold text-violet-600">
         Retry
@@ -37,16 +43,21 @@
       </div>
 
       <span class="rounded-full bg-white/20 px-5 py-2 font-semibold">
-        {{ details.status | titlecase }}
+        {{ details.status.split('_').join(' ') | titlecase }}
       </span>
     </div>
 
+    <!-- Main Layout -->
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
       <!-- Left Section -->
       <div class="space-y-6 xl:col-span-2">
         <!-- Ordered Products -->
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <h2 class="border-b border-slate-200 p-5 text-lg font-bold text-indigo-950">
+          <h2
+            class="flex items-center gap-3 border-b border-slate-200 p-5 text-lg font-bold text-indigo-950"
+          >
+            <mat-icon class="text-violet-600"> inventory_2 </mat-icon>
+
             Ordered Products
           </h2>
 
@@ -63,7 +74,7 @@
 
               <tbody class="divide-y divide-slate-100">
                 @for (item of details.items; track item.productId) {
-                  <tr>
+                  <tr class="transition hover:bg-slate-50">
                     <td class="p-4 font-semibold">
                       {{ item.title }}
                     </td>
@@ -88,7 +99,11 @@
 
         <!-- Shipping Address -->
         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 class="mb-5 text-lg font-bold text-indigo-950">Shipping Address</h2>
+          <h2 class="mb-5 flex items-center gap-3 text-lg font-bold text-indigo-950">
+            <mat-icon class="text-violet-600"> location_on </mat-icon>
+
+            Shipping Address
+          </h2>
 
           <div class="space-y-2 rounded-xl bg-slate-50 p-5">
             <p class="font-bold text-slate-800">
@@ -114,26 +129,42 @@
               {{ details.shippingAddress.country }}
             </p>
 
-            <p class="font-medium text-slate-700">
+            <div class="mt-3 flex items-center gap-2 font-medium text-slate-700">
+              <mat-icon>call</mat-icon>
+
               {{ details.shippingAddress.mobile }}
-            </p>
+            </div>
           </div>
         </div>
+
+        <!-- Reusable Order Tracking Component -->
+        <app-order-tracking
+          id="order-tracking"
+          [status]="details.status"
+          [statusHistory]="details.statusHistory ?? []"
+          [shipment]="details.shipment ?? null"
+        />
       </div>
 
       <!-- Right Section -->
       <div class="space-y-6">
         <!-- Status Update -->
         <div class="rounded-2xl border border-violet-200 bg-white p-6 shadow-sm">
-          <h2 class="mb-5 text-lg font-bold text-indigo-950">Update Order Status</h2>
+          <h2 class="mb-5 flex items-center gap-2 text-lg font-bold text-indigo-950">
+            <mat-icon class="text-violet-600"> published_with_changes </mat-icon>
 
+            Update Order Status
+          </h2>
+
+          <!-- Current Status -->
           <p class="mb-2 text-sm text-slate-500">Current Status</p>
 
           <div class="rounded-xl bg-violet-50 p-3 font-semibold text-violet-700">
-            {{ details.status | titlecase }}
+            {{ details.status.split('_').join(' ') | titlecase }}
           </div>
 
           @if (details.allowedNextStatuses?.length) {
+            <!-- Select New Status -->
             <label for="order-status" class="mt-5 mb-2 block text-sm font-medium text-slate-600">
               New Status
             </label>
@@ -147,33 +178,146 @@
 
               @for (status of details.allowedNextStatuses || []; track status) {
                 <option [value]="status">
-                  {{ status | titlecase }}
+                  {{ status.split('_').join(' ') | titlecase }}
                 </option>
               }
             </select>
 
-            @if (statusControl.value === 'CANCELLED') {
-              <p class="mt-3 text-sm text-red-600">Cancelling this order cannot be reversed.</p>
+            <!-- Shipment Form -->
+            @if (statusControl.value === 'SHIPPED') {
+              <div
+                [formGroup]="shipmentForm"
+                class="mt-5 space-y-4 rounded-xl border border-violet-100 bg-violet-50/50 p-4"
+              >
+                <!-- Shipment Form Heading -->
+                <div class="flex items-center gap-2">
+                  <mat-icon class="text-violet-600"> local_shipping </mat-icon>
+
+                  <h3 class="font-bold text-indigo-950">Shipment Details</h3>
+                </div>
+
+                <!-- Courier Partner -->
+                <div>
+                  <label for="courier-name" class="mb-2 block text-sm font-medium text-slate-600">
+                    Courier Partner
+                    <span class="text-red-500">*</span>
+                  </label>
+
+                  <input
+                    id="courier-name"
+                    type="text"
+                    formControlName="courierName"
+                    maxlength="100"
+                    placeholder="Enter courier name"
+                    class="w-full rounded-xl border border-slate-200 bg-white p-3 outline-none focus:border-violet-500"
+                  />
+
+                  @if (
+                    shipmentForm.controls.courierName.touched &&
+                    shipmentForm.controls.courierName.invalid
+                  ) {
+                    <p class="mt-1 text-xs text-red-600">Valid courier name is required.</p>
+                  }
+                </div>
+
+                <!-- AWB / Tracking Number -->
+                <div>
+                  <label
+                    for="tracking-number"
+                    class="mb-2 block text-sm font-medium text-slate-600"
+                  >
+                    AWB / Tracking Number
+                    <span class="text-red-500">*</span>
+                  </label>
+
+                  <input
+                    id="tracking-number"
+                    type="text"
+                    formControlName="trackingNumber"
+                    maxlength="150"
+                    placeholder="Enter tracking number"
+                    class="w-full rounded-xl border border-slate-200 bg-white p-3 outline-none focus:border-violet-500"
+                  />
+
+                  @if (
+                    shipmentForm.controls.trackingNumber.touched &&
+                    shipmentForm.controls.trackingNumber.invalid
+                  ) {
+                    <p class="mt-1 text-xs text-red-600">Valid tracking number is required.</p>
+                  }
+                </div>
+
+                <!-- Expected Delivery Date -->
+                <div>
+                  <label for="delivery-date" class="mb-2 block text-sm font-medium text-slate-600">
+                    Expected Delivery Date
+                    <span class="text-red-500">*</span>
+                  </label>
+
+                  <input
+                    id="delivery-date"
+                    type="date"
+                    formControlName="estimatedDeliveryDate"
+                    class="w-full rounded-xl border border-slate-200 bg-white p-3 outline-none focus:border-violet-500"
+                  />
+
+                  @if (
+                    shipmentForm.controls.estimatedDeliveryDate.touched &&
+                    shipmentForm.controls.estimatedDeliveryDate.invalid
+                  ) {
+                    <p class="mt-1 text-xs text-red-600">Expected delivery date is required.</p>
+                  }
+                </div>
+              </div>
             }
 
+            <!-- Cancellation Warning -->
+            @if (statusControl.value === 'CANCELLED') {
+              <div
+                class="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-600"
+              >
+                <mat-icon class="shrink-0"> warning </mat-icon>
+
+                <p>Cancelling this order cannot be reversed.</p>
+              </div>
+            }
+
+            <!-- Update Status Button -->
             <button
               type="button"
               (click)="updateStatus()"
               [disabled]="!statusControl.value || isUpdating()"
-              class="mt-4 w-full rounded-xl bg-linear-to-r from-indigo-700 to-violet-600 p-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+              class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-indigo-700 to-violet-600 p-3 font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {{ isUpdating() ? 'Updating...' : 'Update Status' }}
+              @if (isUpdating()) {
+                <mat-icon class="animate-spin"> autorenew </mat-icon>
+
+                Updating...
+              } @else {
+                <mat-icon> check_circle </mat-icon>
+
+                Update Status
+              }
             </button>
           } @else {
-            <p class="mt-4 text-sm text-slate-500">No further status updates available.</p>
+            <!-- Final Status -->
+            <div
+              class="mt-4 flex items-center gap-2 rounded-xl bg-slate-100 p-3 text-sm text-slate-500"
+            >
+              <mat-icon>info_outline</mat-icon>
+
+              <p>No further status updates available.</p>
+            </div>
           }
 
+          <!-- Success Message -->
           @if (successMessage()) {
             <p class="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">
               {{ successMessage() }}
             </p>
           }
 
+          <!-- Error Message -->
           @if (updateError()) {
             <p class="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">
               {{ updateError() }}
@@ -183,41 +327,50 @@
 
         <!-- Payment & Price Summary -->
         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 class="mb-5 text-lg font-bold text-indigo-950">Order Summary</h2>
+          <h2 class="mb-5 flex items-center gap-2 text-lg font-bold text-indigo-950">
+            <mat-icon class="text-violet-600"> receipt_long </mat-icon>
+
+            Order Summary
+          </h2>
 
           <div class="space-y-4">
+            <!-- Payment Method -->
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500">Payment Method</span>
+              <span class="text-slate-500"> Payment Method </span>
 
               <span class="font-semibold">
-                {{ details.paymentMethod }}
+                {{ details.paymentMethod === 'COD' ? 'Cash on Delivery' : details.paymentMethod }}
               </span>
             </div>
 
+            <!-- Payment Status -->
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500">Payment Status</span>
+              <span class="text-slate-500"> Payment Status </span>
 
               <span class="font-semibold">
                 {{ details.paymentStatus | titlecase }}
               </span>
             </div>
 
+            <!-- Subtotal -->
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500">Subtotal</span>
+              <span class="text-slate-500"> Subtotal </span>
 
               <span>
                 {{ details.subtotalInPaise / 100 | currency: 'INR' }}
               </span>
             </div>
 
+            <!-- Delivery Charges -->
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500">Delivery Charges</span>
+              <span class="text-slate-500"> Delivery Charges </span>
 
               <span>
                 {{ details.deliveryChargeInPaise / 100 | currency: 'INR' }}
               </span>
             </div>
 
+            <!-- Total Amount -->
             <div class="flex items-center justify-between border-t border-slate-200 pt-4">
               <span class="font-bold text-indigo-950"> Total Amount </span>
 

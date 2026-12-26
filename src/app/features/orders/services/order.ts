@@ -14,6 +14,7 @@ import {
   AdminOrdersResponse,
   OrderStatus,
   UpdateOrderStatusResponse,
+  ShipmentDetailsRequest,
 } from '../models/order.model';
 
 @Injectable({
@@ -95,16 +96,35 @@ export class OrderService {
   }
 
   // Update Order Status - Admin
-  updateOrderStatus(orderId: string, status: OrderStatus) {
+  updateOrderStatus(orderId: string, status: OrderStatus, shipment?: ShipmentDetailsRequest) {
+    const payload = {
+      status,
+      ...(shipment ? { shipment } : {}),
+    };
+
     return this.http
       .patch<UpdateOrderStatusResponse>(
         `${this.apiUrl}/admin/${encodeURIComponent(orderId)}/status`,
-        { status },
+        payload,
       )
       .pipe(
         map((response) => {
           if (!response.success) {
             throw new Error(response.message || 'Unable to update order status.');
+          }
+
+          return response;
+        }),
+      );
+  }
+
+  cancelOrder(orderId: string) {
+    return this.http
+      .patch<OrderResponse>(`${this.apiUrl}/${encodeURIComponent(orderId)}/cancel`, {})
+      .pipe(
+        map((response) => {
+          if (!response.success || !response.order) {
+            throw new Error(response.message || 'Unable to cancel order.');
           }
 
           return response;

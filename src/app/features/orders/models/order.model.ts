@@ -29,7 +29,14 @@ export interface OrderItem {
   totalInPaise: number;
 }
 
-export type OrderStatus = 'PLACED' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
+export type OrderStatus =
+  | 'PLACED'
+  | 'CONFIRMED'
+  | 'PROCESSING'
+  | 'SHIPPED'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+  | 'CANCELLED';
 
 export interface Order {
   orderId: string;
@@ -44,6 +51,9 @@ export interface Order {
   createdAt: string;
   userId?: string;
   allowedNextStatuses?: OrderStatus[];
+  statusHistory?: OrderStatusHistory[];
+  shipment?: OrderShipment | null;
+  canCancel?: boolean;
 }
 
 export interface OrderResponse {
@@ -95,4 +105,24 @@ export interface UpdateOrderStatusResponse {
   success: boolean;
   message: string;
   order: AdminOrderListItem;
+}
+
+export interface ShipmentDetailsRequest {
+  courierName: string;
+  trackingNumber: string;
+  estimatedDeliveryDate: string;
+}
+
+export interface OrderShipment {
+  courierName: string | null;
+  trackingNumber: string | null;
+  trackingUrl?: string | null;
+  shippedAt: string | null;
+  estimatedDeliveryDate: string | null;
+  deliveredAt: string | null;
+}
+
+export interface OrderStatusHistory {
+  status: OrderStatus;
+  updatedAt: string;
 }

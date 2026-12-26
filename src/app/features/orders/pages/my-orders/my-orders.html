@@ -101,18 +101,36 @@
         <div
           class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 p-5"
         >
+          <!-- Payment Method -->
           <div class="flex items-center gap-2 text-slate-500">
             <mat-icon>payments</mat-icon>
-            <span class="text-sm">Cash on Delivery</span>
+
+            <span class="text-sm">
+              {{ order.paymentMethod === 'COD' ? 'Cash on Delivery' : order.paymentMethod }}
+            </span>
           </div>
 
-          <a
-            [routerLink]="['/orders', order.orderId]"
-            class="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
-          >
-            View Order
-            <mat-icon>arrow_forward</mat-icon>
-          </a>
+          <!-- Order Actions -->
+          <div class="flex flex-wrap items-center gap-3">
+            <!-- View Order -->
+            <a
+              [routerLink]="['/orders', order.orderId]"
+              class="flex items-center justify-center gap-2 rounded-xl border border-violet-600 px-5 py-3 font-semibold text-violet-600 transition hover:bg-violet-50"
+            >
+              <mat-icon>visibility</mat-icon>
+              View Order
+            </a>
+
+            <!-- Track Order -->
+            <a
+              [routerLink]="['/orders', order.orderId]"
+              fragment="order-tracking"
+              class="flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 font-bold text-indigo-950 transition hover:bg-amber-500"
+            >
+              <mat-icon>local_shipping</mat-icon>
+              Track Order
+            </a>
+          </div>
         </div>
       </article>
     }

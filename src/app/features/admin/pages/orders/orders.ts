@@ -68,7 +68,14 @@ export class Orders {
     nonNullable: true,
   });
 
-  readonly statuses: OrderStatus[] = ['PLACED', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
+  readonly statuses: OrderStatus[] = [
+    'PLACED',
+    'CONFIRMED',
+    'SHIPPED',
+    'OUT_FOR_DELIVERY',
+    'DELIVERED',
+    'CANCELLED',
+  ];
 
   private readonly query$ = new BehaviorSubject<AdminOrdersQuery>({
     page: 1,
@@ -203,6 +210,9 @@ export class Orders {
 
       case 'SHIPPED':
         return 'bg-cyan-100 text-cyan-700';
+
+      case 'OUT_FOR_DELIVERY':
+        return 'bg-orange-100 text-orange-700';
 
       case 'DELIVERED':
         return 'bg-emerald-100 text-emerald-700';

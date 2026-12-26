@@ -34,4 +34,17 @@ export const STOREFRONT_ROUTES: Routes = [
         (m) => m.OrderConfirmation,
       ),
   },
+  {
+    path: 'orders',
+    loadComponent: () =>
+      import('@features/orders/pages/my-orders/my-orders').then((m) => m.MyOrders),
+  },
+  {
+    path: 'orders/:orderId',
+    data: { mode: 'details' },
+    loadComponent: () =>
+      import('@features/orders/pages/order-confirmation/order-confirmation').then(
+        (m) => m.OrderConfirmation,
+      ),
+  },
 ];

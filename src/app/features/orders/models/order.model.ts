@@ -42,10 +42,57 @@ export interface Order {
   paymentMethod: 'COD';
   paymentStatus: 'PENDING' | 'PAID' | 'CANCELLED';
   createdAt: string;
+  userId?: string;
+  allowedNextStatuses?: OrderStatus[];
 }
 
 export interface OrderResponse {
   success: boolean;
   message?: string;
   order: Order;
+}
+
+export interface OrderPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface OrdersResponse {
+  success: boolean;
+  orders: Order[];
+  pagination: OrderPagination;
+  message?: string;
+}
+
+export interface AdminOrderListItem {
+  orderId: string;
+  userId: string;
+  customerName?: string;
+  status: OrderStatus;
+  totalInPaise: number;
+  paymentMethod: string;
+  paymentStatus?: string;
+  createdAt: string;
+}
+
+export interface AdminOrdersQuery {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: OrderStatus | '';
+}
+
+export interface AdminOrdersResponse {
+  success: boolean;
+  orders: AdminOrderListItem[];
+  pagination: OrderPagination;
+  message: string;
+}
+
+export interface UpdateOrderStatusResponse {
+  success: boolean;
+  message: string;
+  order: AdminOrderListItem;
 }

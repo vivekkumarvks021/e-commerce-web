@@ -25,6 +25,7 @@ export class OrderConfirmation implements OnInit {
   readonly order = signal<Order | null>(null);
   readonly isLoading = signal(false);
   readonly error = signal<string | null>(null);
+  readonly isDetailsMode = this.route.snapshot.data['mode'] === 'details';
 
   ngOnInit(): void {
     this.loadOrder();

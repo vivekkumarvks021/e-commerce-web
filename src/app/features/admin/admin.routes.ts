@@ -31,6 +31,15 @@ export const adminRoutes: Routes = [
         path: 'categories',
         loadComponent: () => import('./pages/categories/categories').then((m) => m.Categories),
       },
+      {
+        path: 'orders',
+        loadComponent: () => import('./pages/orders/orders').then((m) => m.Orders),
+      },
+      {
+        path: 'orders/:orderId',
+        loadComponent: () =>
+          import('./pages/order-details/order-details').then((m) => m.OrderDetails),
+      },
     ],
   },
 ];

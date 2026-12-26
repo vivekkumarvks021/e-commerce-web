@@ -57,6 +57,10 @@
       </button>
 
       <mat-menu #userMenu="matMenu">
+        <a mat-menu-item routerLink="/orders">
+          <mat-icon>receipt_long</mat-icon>
+          <span>My Orders</span>
+        </a>
         <button mat-menu-item (click)="logout()">
           <mat-icon>logout</mat-icon>
           <span>Logout</span>

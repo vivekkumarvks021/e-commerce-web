@@ -170,6 +170,14 @@
             {{ subtotal() | currency: 'INR' }}
           </span>
         </div>
+
+        <a
+          routerLink="/checkout"
+          class="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-4 font-bold text-indigo-950 shadow-sm transition hover:bg-amber-500"
+        >
+          Proceed to Checkout
+          <mat-icon>arrow_forward</mat-icon>
+        </a>
       </aside>
     </div>
   }

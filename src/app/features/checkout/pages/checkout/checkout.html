@@ -196,6 +196,23 @@
             </span>
           </div>
         </div>
+
+        <button
+          type="button"
+          (click)="placeOrder()"
+          [disabled]="isSubmitting() || (!pendingRequest() && (isSaving() || !!saveError()))"
+          class="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-4 font-bold text-indigo-950 shadow-md transition-colors hover:bg-amber-500 disabled:opacity-50"
+        >
+          <mat-icon>shopping_bag</mat-icon>
+
+          {{
+            isSubmitting()
+              ? 'Placing Order...'
+              : pendingRequest()
+                ? 'Retry Place Order'
+                : 'Place Order'
+          }}
+        </button>
       </aside>
 
       @if (orderError()) {
@@ -209,23 +226,6 @@
           Order status could not be confirmed. Retry the same checkout request.
         </p>
       }
-
-      <button
-        type="button"
-        (click)="placeOrder()"
-        [disabled]="isSubmitting() || (!pendingRequest() && (isSaving() || !!saveError()))"
-        class="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-4 font-bold text-indigo-950 shadow-md transition-colors hover:bg-amber-500 disabled:opacity-50"
-      >
-        <mat-icon>shopping_bag</mat-icon>
-
-        {{
-          isSubmitting()
-            ? 'Placing Order...'
-            : pendingRequest()
-              ? 'Retry Place Order'
-              : 'Place Order'
-        }}
-      </button>
     </div>
   }
 </section>

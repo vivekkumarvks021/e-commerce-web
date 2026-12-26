@@ -1,0 +1,131 @@
+<section class="mx-auto max-w-6xl space-y-6 px-4 py-8">
+  <!-- Heading -->
+  <div>
+    <h1 class="text-3xl font-bold text-indigo-950">My Orders</h1>
+
+    <p class="mt-2 text-slate-500">View and track all your orders.</p>
+  </div>
+
+  @if (isLoading()) {
+    <div class="rounded-2xl bg-white p-12 text-center">Loading your orders...</div>
+  } @else if (error()) {
+    <div class="rounded-2xl bg-white p-12 text-center">
+      <p class="text-red-600">{{ error() }}</p>
+
+      <button type="button" (click)="loadOrders()" class="mt-4 font-semibold text-violet-600">
+        Retry
+      </button>
+    </div>
+  } @else if (!orders().length) {
+    <div class="rounded-2xl bg-white p-12 text-center">
+      <mat-icon class="text-violet-500">shopping_bag</mat-icon>
+
+      <h2 class="mt-4 text-xl font-bold text-indigo-950">No orders yet</h2>
+
+      <a
+        routerLink="/products"
+        class="mt-5 inline-block rounded-xl bg-violet-600 px-6 py-3 font-semibold text-white"
+      >
+        Explore Products
+      </a>
+    </div>
+  } @else {
+    @for (order of orders(); track order.orderId) {
+      <article class="overflow-hidden rounded-2xl bg-white shadow-sm">
+        <!-- Order Header -->
+        <div
+          class="grid grid-cols-2 gap-4 border-b border-violet-100 bg-violet-50 p-5 md:grid-cols-4"
+        >
+          <div>
+            <p class="text-xs text-slate-500">Order ID</p>
+
+            <p class="truncate text-sm font-bold text-indigo-950" [title]="order.orderId">
+              {{ order.orderId }}
+            </p>
+          </div>
+
+          <div>
+            <p class="text-xs text-slate-500">Order Date</p>
+
+            <p class="font-semibold text-slate-800">
+              {{ order.createdAt | date: 'mediumDate' }}
+            </p>
+          </div>
+
+          <div>
+            <p class="text-xs text-slate-500">Total Amount</p>
+
+            <p class="font-bold text-indigo-950">
+              {{ order.totalInPaise / 100 | currency: 'INR' }}
+            </p>
+          </div>
+
+          <div>
+            <p class="mb-1 text-xs text-slate-500">Status</p>
+
+            <span
+              class="inline-block rounded-full px-3 py-1 text-xs font-semibold"
+              [class]="statusClasses[order.status]"
+            >
+              {{ order.status }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Product Items -->
+        <div class="space-y-4 p-5">
+          @for (item of order.items; track item.productId) {
+            <div class="flex items-center gap-4">
+              <img
+                [src]="getImageUrl(item.productImage)"
+                [alt]="item.title"
+                class="h-20 w-20 shrink-0 rounded-xl bg-slate-50 object-contain"
+              />
+
+              <div class="min-w-0 flex-1">
+                <p class="font-semibold text-slate-800">
+                  {{ item.title }}
+                </p>
+
+                <p class="mt-1 text-sm text-slate-500">Quantity: {{ item.quantity }}</p>
+              </div>
+
+              <span class="font-bold text-slate-800">
+                {{ item.totalInPaise / 100 | currency: 'INR' }}
+              </span>
+            </div>
+          }
+        </div>
+
+        <!-- Footer -->
+        <div
+          class="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 p-5"
+        >
+          <div class="flex items-center gap-2 text-slate-500">
+            <mat-icon>payments</mat-icon>
+            <span class="text-sm">Cash on Delivery</span>
+          </div>
+
+          <a
+            [routerLink]="['/orders', order.orderId]"
+            class="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700"
+          >
+            View Order
+            <mat-icon>arrow_forward</mat-icon>
+          </a>
+        </div>
+      </article>
+    }
+
+    <div class="overflow-hidden rounded-xl bg-white">
+      <mat-paginator
+        [length]="totalOrders()"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[5, 10, 25, 50]"
+        (page)="onPageChange($event)"
+        showFirstLastButtons
+      />
+    </div>
+  }
+</section>

@@ -1,10 +1,20 @@
 import { inject, Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+
+import { HttpClient, HttpParams } from '@angular/common/http';
+
 import { map } from 'rxjs';
 
 import { environment } from '@env/environment';
 
-import { OrderResponse, PlaceOrderRequest } from '../models/order.model';
+import {
+  OrderResponse,
+  OrdersResponse,
+  PlaceOrderRequest,
+  AdminOrdersQuery,
+  AdminOrdersResponse,
+  OrderStatus,
+  UpdateOrderStatusResponse,
+} from '../models/order.model';
 
 @Injectable({
   providedIn: 'root',
@@ -14,6 +24,7 @@ export class OrderService {
 
   private readonly apiUrl = `${environment.apiUrl}/orders`;
 
+  // Place Order
   placeOrder(payload: PlaceOrderRequest) {
     return this.http.post<OrderResponse>(this.apiUrl, payload).pipe(
       map((response) => {
@@ -26,6 +37,7 @@ export class OrderService {
     );
   }
 
+  // Get Order Details - Customer & Admin
   getOrder(orderId: string) {
     return this.http.get<OrderResponse>(`${this.apiUrl}/${encodeURIComponent(orderId)}`).pipe(
       map((response) => {
@@ -36,5 +48,67 @@ export class OrderService {
         return response.order;
       }),
     );
+  }
+
+  // Get Current User Orders
+  getMyOrders(page = 1, limit = 10) {
+    return this.http
+      .get<OrdersResponse>(`${this.apiUrl}/me`, {
+        params: { page, limit },
+      })
+      .pipe(
+        map((response) => {
+          if (!response.success) {
+            throw new Error(response.message || 'Unable to fetch orders.');
+          }
+
+          return response;
+        }),
+      );
+  }
+
+  // Get All Orders - Admin
+  getAdminOrders(query: AdminOrdersQuery = {}) {
+    let params = new HttpParams().set('page', query.page ?? 1).set('limit', query.limit ?? 10);
+
+    if (query.search?.trim()) {
+      params = params.set('search', query.search.trim());
+    }
+
+    if (query.status) {
+      params = params.set('status', query.status);
+    }
+
+    return this.http
+      .get<AdminOrdersResponse>(`${this.apiUrl}/admin`, {
+        params,
+      })
+      .pipe(
+        map((response) => {
+          if (!response.success) {
+            throw new Error(response.message || 'Unable to fetch orders.');
+          }
+
+          return response;
+        }),
+      );
+  }
+
+  // Update Order Status - Admin
+  updateOrderStatus(orderId: string, status: OrderStatus) {
+    return this.http
+      .patch<UpdateOrderStatusResponse>(
+        `${this.apiUrl}/admin/${encodeURIComponent(orderId)}/status`,
+        { status },
+      )
+      .pipe(
+        map((response) => {
+          if (!response.success) {
+            throw new Error(response.message || 'Unable to update order status.');
+          }
+
+          return response;
+        }),
+      );
   }
 }

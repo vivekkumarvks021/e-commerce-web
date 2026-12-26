@@ -37,6 +37,11 @@ export class AdminLayout {
       icon: 'category',
       route: '/admin/categories',
     },
+    {
+      label: 'Orders',
+      icon: 'receipt_long',
+      route: '/admin/orders',
+    },
   ];
 
   toggleSidebar(): void {

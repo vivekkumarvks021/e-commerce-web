@@ -24,7 +24,6 @@
         Retry
       </button>
     </div>
-
   } @else if (order(); as details) {
     <!-- Header -->
     <div
@@ -327,16 +326,15 @@
 
         <!-- Payment & Price Summary -->
         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 class="mb-5 flex items-center gap-2 text-lg font-bold text-indigo-950">
-            <mat-icon class="text-violet-600"> receipt_long </mat-icon>
-
+          <h2 class="mb-5 flex items-center gap-3 text-lg font-bold text-indigo-950">
+            <mat-icon>receipt_long</mat-icon>
             Order Summary
           </h2>
 
           <div class="space-y-4">
             <!-- Payment Method -->
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500"> Payment Method </span>
+              <span class="text-slate-500">Payment Method</span>
 
               <span class="font-semibold">
                 {{ details.paymentMethod === 'COD' ? 'Cash on Delivery' : details.paymentMethod }}
@@ -344,17 +342,38 @@
             </div>
 
             <!-- Payment Status -->
-            <div class="flex justify-between gap-2">
-              <span class="text-slate-500"> Payment Status </span>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-500">Payment Status</span>
 
-              <span class="font-semibold">
+              <span
+                class="rounded-full px-3 py-1 text-xs font-semibold"
+                [class]="
+                  details.paymentStatus === 'PAID'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-amber-100 text-amber-700'
+                "
+              >
                 {{ details.paymentStatus | titlecase }}
               </span>
             </div>
 
+            <!-- Payment Confirmation Date -->
+            @if (details.paymentStatus === 'PAID' && details.paymentConfirmedAt) {
+              <div class="rounded-xl bg-emerald-50 p-3">
+                <p class="flex items-center gap-2 text-sm font-semibold text-emerald-700">
+                  <mat-icon>check_circle</mat-icon>
+                  Payment Confirmed
+                </p>
+
+                <p class="mt-2 text-xs text-emerald-600">
+                  {{ details.paymentConfirmedAt | date: 'medium' }}
+                </p>
+              </div>
+            }
+
             <!-- Subtotal -->
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500"> Subtotal </span>
+              <span class="text-slate-500">Subtotal</span>
 
               <span>
                 {{ details.subtotalInPaise / 100 | currency: 'INR' }}
@@ -363,7 +382,7 @@
 
             <!-- Delivery Charges -->
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500"> Delivery Charges </span>
+              <span class="text-slate-500">Delivery Charges</span>
 
               <span>
                 {{ details.deliveryChargeInPaise / 100 | currency: 'INR' }}
@@ -378,7 +397,73 @@
                 {{ details.totalInPaise / 100 | currency: 'INR' }}
               </span>
             </div>
+
+            <!-- Confirm Payment -->
+            @if (details.canConfirmPayment) {
+              <div class="space-y-3 border-t border-slate-200 pt-4">
+                <div class="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-amber-700">
+                  <mat-icon class="shrink-0">info</mat-icon>
+
+                  <p class="text-sm">Confirm payment only after verifying COD collection.</p>
+                </div>
+
+                <button
+                  type="button"
+                  (click)="openPaymentDialog(paymentConfirmDialog)"
+                  [disabled]="isConfirmingPayment()"
+                  class="flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-emerald-600 to-teal-500 p-3 font-semibold text-white hover:from-emerald-700 hover:to-teal-600 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <mat-icon>payments</mat-icon>
+
+                  {{ isConfirmingPayment() ? 'Confirming Payment...' : 'Mark as Paid' }}
+                </button>
+              </div>
+            }
+
+            <!-- Payment Success Message -->
+            @if (paymentMessage()) {
+              <div class="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700">
+                {{ paymentMessage() }}
+              </div>
+            }
+
+            <!-- Payment Error Message -->
+            @if (paymentError()) {
+              <div class="rounded-xl bg-red-50 p-3 text-sm text-red-600">
+                {{ paymentError() }}
+              </div>
+            }
           </div>
+
+          <!-- Payment Confirmation Dialog -->
+          <ng-template #paymentConfirmDialog>
+            <h2 mat-dialog-title>Confirm COD Payment</h2>
+
+            <mat-dialog-content>
+              <div class="space-y-4">
+                <p class="text-slate-600">Are you sure you want to mark this order as paid?</p>
+
+                <div class="rounded-xl bg-violet-50 p-5 text-center">
+                  <p class="text-sm text-slate-500">Amount Collected</p>
+
+                  <p class="mt-2 text-3xl font-bold text-violet-700">
+                    {{ details.totalInPaise / 100 | currency: 'INR' }}
+                  </p>
+                </div>
+
+                <p class="text-sm text-amber-700">
+                  Confirm only if the COD payment collection has been verified. This action cannot
+                  be reversed from the current interface.
+                </p>
+              </div>
+            </mat-dialog-content>
+
+            <mat-dialog-actions align="end">
+              <button mat-button [mat-dialog-close]="false">Cancel</button>
+
+              <button mat-flat-button [mat-dialog-close]="true">Confirm Payment</button>
+            </mat-dialog-actions>
+          </ng-template>
         </div>
       </div>
     </div>

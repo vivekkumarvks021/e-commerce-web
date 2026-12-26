@@ -54,6 +54,9 @@ export interface Order {
   statusHistory?: OrderStatusHistory[];
   shipment?: OrderShipment | null;
   canCancel?: boolean;
+  paymentConfirmedAt?: string | null;
+  paymentConfirmedBy?: string | null;
+  canConfirmPayment?: boolean;
 }
 
 export interface OrderResponse {
@@ -126,3 +129,5 @@ export interface OrderStatusHistory {
   status: OrderStatus;
   updatedAt: string;
 }
+
+export type PaymentStatus = 'PENDING' | 'PAID';

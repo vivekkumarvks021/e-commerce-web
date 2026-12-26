@@ -1,21 +1,17 @@
 import { Component, DestroyRef, signal } from '@angular/core';
-
 import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
-
 import { ActivatedRoute, RouterLink } from '@angular/router';
-
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-
 import { MatIconModule } from '@angular/material/icon';
-
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-
-import { BehaviorSubject, catchError, combineLatest, finalize, of, switchMap } from 'rxjs';
-
+import { BehaviorSubject, catchError, combineLatest, finalize, of, switchMap, filter } from 'rxjs';
 import { OrderService } from '@features/orders/services/order';
-
 import { OrderResponse, OrderStatus } from '@features/orders/models/order.model';
 import { OrderTracking } from '@shared/components/order-tracking/order-tracking';
+import { TemplateRef } from '@angular/core';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatButtonModule } from '@angular/material/button';
+
 type OrderDetailsModel = NonNullable<OrderResponse['order']>;
 
 @Component({
@@ -28,26 +24,26 @@ type OrderDetailsModel = NonNullable<OrderResponse['order']>;
     ReactiveFormsModule,
     MatIconModule,
     OrderTracking,
+    MatDialogModule,
+    MatButtonModule,
   ],
   templateUrl: './order-details.html',
   styleUrl: './order-details.css',
 })
 export class OrderDetails {
   readonly order = signal<OrderDetailsModel | null>(null);
-
   readonly isLoading = signal(true);
-
   readonly isUpdating = signal(false);
-
   readonly error = signal<string | null>(null);
-
   readonly updateError = signal<string | null>(null);
-
   readonly successMessage = signal<string | null>(null);
-
   readonly statusControl = new FormControl<OrderStatus | ''>('', {
     nonNullable: true,
   });
+
+  readonly isConfirmingPayment = signal(false);
+  readonly paymentError = signal<string | null>(null);
+  readonly paymentMessage = signal<string | null>(null);
 
   private readonly refresh$ = new BehaviorSubject<void>(undefined);
   readonly shipmentForm = new FormGroup({
@@ -71,6 +67,7 @@ export class OrderDetails {
     private readonly orderService: OrderService,
     private readonly route: ActivatedRoute,
     private readonly destroyRef: DestroyRef,
+    private readonly dialog: MatDialog,
   ) {
     this.initializeOrder();
   }
@@ -166,6 +163,58 @@ export class OrderDetails {
         error: (error) => {
           this.updateError.set(
             error?.error?.message || error?.message || 'Unable to update order status.',
+          );
+        },
+      });
+  }
+
+  openPaymentDialog(template: TemplateRef<unknown>): void {
+    const order = this.order();
+
+    if (!order?.canConfirmPayment || this.isConfirmingPayment()) {
+      return;
+    }
+
+    this.paymentError.set(null);
+    this.paymentMessage.set(null);
+
+    const dialogRef = this.dialog.open(template, {
+      width: '460px',
+      maxWidth: '95vw',
+      disableClose: true,
+    });
+
+    dialogRef
+      .afterClosed()
+      .pipe(
+        filter((confirmed) => confirmed === true && this.order()?.orderId === order.orderId),
+
+        switchMap(() => {
+          this.isConfirmingPayment.set(true);
+
+          return this.orderService.confirmPayment(order.orderId);
+        }),
+
+        takeUntilDestroyed(this.destroyRef),
+
+        finalize(() => {
+          this.isConfirmingPayment.set(false);
+        }),
+      )
+      .subscribe({
+        next: (response) => {
+          if (this.order()?.orderId !== order.orderId) {
+            return;
+          }
+
+          this.order.set(response.order);
+
+          this.paymentMessage.set(response.message || 'Payment confirmed successfully.');
+        },
+
+        error: (error) => {
+          this.paymentError.set(
+            error?.error?.message || error?.message || 'Unable to confirm payment.',
           );
         },
       });

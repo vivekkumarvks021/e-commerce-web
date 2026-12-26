@@ -131,4 +131,24 @@ export class OrderService {
         }),
       );
   }
+
+  confirmPayment(orderId: string) {
+    return this.http
+      .patch<OrderResponse>(
+        `${this.apiUrl}/admin/${encodeURIComponent(orderId)}/confirm-payment`,
+        {},
+      )
+      .pipe(
+        map((response) => {
+          if (!response.success || !response.order) {
+            throw new Error(response.message || 'Unable to confirm payment.');
+          }
+
+          return {
+            ...response,
+            order: response.order,
+          };
+        }),
+      );
+  }
 }

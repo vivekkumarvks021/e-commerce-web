@@ -40,6 +40,11 @@ export const adminRoutes: Routes = [
         loadComponent: () =>
           import('./pages/order-details/order-details').then((m) => m.OrderDetails),
       },
+      {
+        path: 'products/:productId/stock-history',
+        loadComponent: () =>
+          import('./pages/stock-history/stock-history').then((m) => m.StockHistory),
+      },
     ],
   },
 ];

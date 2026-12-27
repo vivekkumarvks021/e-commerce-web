@@ -98,12 +98,14 @@
     </div>
 
     @if (isLoading()) {
+      <!-- Skeleton Loader -->
       <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
         @for (item of skeletonItems; track item) {
           <app-product-card-skeleton />
         }
       </div>
     } @else if (errorMessage()) {
+      <!-- Error State -->
       <div class="rounded-xl bg-red-50 p-6">
         <p class="text-red-600" role="alert">
           {{ errorMessage() }}
@@ -118,12 +120,16 @@
         </button>
       </div>
     } @else {
+      <!-- Product Cards -->
       <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
         @for (product of latestProducts(); track product.productId) {
           <app-product-card
             [product]="product"
-            [cartEnabled]="true"
+            [cartEnabled]="cartEnabled()"
+            [cartQuantity]="getCartQuantity(product.productId)"
             (addToCart)="onAddToCart($event)"
+            (increaseQuantity)="onIncreaseQuantity($event)"
+            (decreaseQuantity)="onDecreaseQuantity($event)"
           />
         } @empty {
           <div class="col-span-full rounded-xl bg-white p-10 text-center">

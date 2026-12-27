@@ -1,10 +1,13 @@
 import { computed, inject, Injectable } from '@angular/core';
 
 import { Store } from '@ngrx/store';
+
 import { defer, filter, map, of, take, Observable } from 'rxjs';
+
 import { Product } from '@features/products/models/product.model';
 
 import { selectCartState } from '../store/cart.reducer';
+
 import { cartActions } from '../store/cart.actions';
 
 import {
@@ -33,7 +36,7 @@ export class CartFacade {
 
   readonly isEmpty = this.store.selectSignal(selectIsCartEmpty);
 
-  // Loading And Synchronization
+  // Loading State
   readonly isReady = computed(() => this.state().loaded);
 
   readonly isLoading = computed(() => this.state().loading);
@@ -78,27 +81,31 @@ export class CartFacade {
     return getRemainingStock(product, this.getCartQuantity(product.productId));
   }
 
-  // Check Add To Cart Eligibility
+  // Check Add Product Eligibility
   canAddProduct(product: Product, quantity = 1): boolean {
     return (
       this.isReady() && canAddQuantity(product, this.getCartQuantity(product.productId), quantity)
     );
   }
 
+  // Load Cart
   loadCart(): void {
     this.store.dispatch(cartActions.loadCart());
   }
 
+  // Reset Cart
   resetCart(): void {
     this.store.dispatch(cartActions.resetCart());
   }
 
+  // Retry Failed Save
   retrySave(): void {
     if (this.isReady() && !this.isSaving() && this.hasUnsavedChanges()) {
       this.store.dispatch(cartActions.retrySave());
     }
   }
 
+  // Add Product
   addProduct(product: Product, quantity = 1): boolean {
     if (!this.canAddProduct(product, quantity)) {
       return false;
@@ -114,14 +121,23 @@ export class CartFacade {
     return true;
   }
 
+  // Remove Product
   removeProduct(productId: string): void {
-    if (!this.isReady() || !this.getCartQuantity(productId)) {
+    if (!this.isReady()) {
+      return;
+    }
+
+    const exists =
+      this.getCartQuantity(productId) > 0 || this.unavailableProductIds().includes(productId);
+
+    if (!exists) {
       return;
     }
 
     this.store.dispatch(cartActions.removeProduct({ productId }));
   }
 
+  // Increase Product Quantity
   increaseQuantity(productId: string): void {
     const item = this.items().find((item) => item.product.productId === productId);
 
@@ -132,6 +148,7 @@ export class CartFacade {
     this.store.dispatch(cartActions.increaseQuantity({ productId }));
   }
 
+  // Decrease Product Quantity
   decreaseQuantity(productId: string): void {
     if (!this.isReady() || this.getCartQuantity(productId) <= 1) {
       return;
@@ -140,6 +157,25 @@ export class CartFacade {
     this.store.dispatch(cartActions.decreaseQuantity({ productId }));
   }
 
+  // Decrease Quantity Or Remove Product
+  decreaseOrRemoveProduct(productId: string): void {
+    if (!this.isReady()) {
+      return;
+    }
+
+    const quantity = this.getCartQuantity(productId);
+
+    if (quantity === 1) {
+      this.removeProduct(productId);
+      return;
+    }
+
+    if (quantity > 1) {
+      this.decreaseQuantity(productId);
+    }
+  }
+
+  // Clear Cart
   clearCart(): void {
     this.store.dispatch(cartActions.clearCart());
   }

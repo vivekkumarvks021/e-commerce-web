@@ -1,14 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 
 import { CurrencyPipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 
 import { MatIconModule } from '@angular/material/icon';
 
-import { RouterLink } from '@angular/router';
-
-import { getProductImageUrl } from '../../utils/product-image.util';
-
 import { Product } from '../../models/product.model';
+import { getProductImageUrl } from '../../utils/product-image.util';
 
 @Component({
   selector: 'app-product-card',
@@ -16,7 +14,6 @@ import { Product } from '../../models/product.model';
   imports: [MatIconModule, RouterLink, CurrencyPipe],
 
   templateUrl: './product-card.html',
-
   styleUrl: './product-card.css',
 
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -32,8 +29,9 @@ export class ProductCard {
   // Outputs
   readonly addToCart = output<Product>();
 
-  // Inventory Configuration
-  readonly lowStockThreshold = 5;
+  readonly increaseQuantity = output<string>();
+
+  readonly decreaseQuantity = output<string>();
 
   // Image State
   private readonly failedImageUrl = signal('');
@@ -44,36 +42,35 @@ export class ProductCard {
     () => !!this.imageUrl() && this.failedImageUrl() !== this.imageUrl(),
   );
 
-  // Product Availability
+  // Inventory State
   readonly isActive = computed(() => this.product().isActive !== false);
 
-  // Available Stock
   readonly stockQuantity = computed(() => {
     const quantity = this.product().stockQuantity;
 
     return Number.isSafeInteger(quantity) && quantity >= 0 ? quantity : 0;
   });
 
-  // Out Of Stock
   readonly isOutOfStock = computed(() => this.stockQuantity() === 0);
 
-  // Low Stock
-  readonly isLowStock = computed(
-    () => this.stockQuantity() > 0 && this.stockQuantity() <= this.lowStockThreshold,
-  );
+  readonly isLowStock = computed(() => this.stockQuantity() > 0 && this.stockQuantity() <= 5);
 
-  // Cart Stock Limit
   readonly isStockLimitReached = computed(
     () => this.stockQuantity() > 0 && this.cartQuantity() >= this.stockQuantity(),
   );
 
-  // Add To Cart Availability
+  // Cart State
+  readonly isAddedToCart = computed(() => this.cartQuantity() > 0);
+
   readonly canAddToCart = computed(
     () =>
       this.cartEnabled() && this.isActive() && !this.isOutOfStock() && !this.isStockLimitReached(),
   );
 
-  // Add To Cart Button Label
+  readonly canIncrease = computed(() => this.isAddedToCart() && this.canAddToCart());
+
+  readonly canDecrease = computed(() => this.cartEnabled() && this.cartQuantity() > 0);
+
   readonly cartButtonLabel = computed(() => {
     if (!this.isActive()) {
       return 'Unavailable';
@@ -83,24 +80,38 @@ export class ProductCard {
       return 'Out of Stock';
     }
 
-    if (this.isStockLimitReached()) {
-      return 'Stock Limit Reached';
-    }
-
     return 'Add to Cart';
   });
 
-  // Handle Image Error
+  // Handle Failed Image
   onImageError(): void {
     this.failedImageUrl.set(this.imageUrl());
   }
 
-  // Add Product To Cart
+  // Add Product
   onAddToCart(): void {
     if (!this.canAddToCart()) {
       return;
     }
 
     this.addToCart.emit(this.product());
+  }
+
+  // Increase Quantity
+  onIncreaseQuantity(): void {
+    if (!this.canIncrease()) {
+      return;
+    }
+
+    this.increaseQuantity.emit(this.product().productId);
+  }
+
+  // Decrease Quantity
+  onDecreaseQuantity(): void {
+    if (!this.canDecrease()) {
+      return;
+    }
+
+    this.decreaseQuantity.emit(this.product().productId);
   }
 }

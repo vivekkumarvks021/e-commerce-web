@@ -27,23 +27,30 @@
       </button>
     </form>
 
-    <!-- Actions -->
+    <!-- Header Actions -->
     <div class="flex items-center gap-3">
+      <!-- Shopping Cart -->
       <a
-        mat-icon-button
         routerLink="/cart"
-        class="cart-icon"
-        [attr.aria-label]="'Shopping cart, ' + cartCount() + ' items'"
+        class="cart-icon relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-amber-400 transition-colors hover:bg-white/10"
+        [attr.aria-label]="
+          'Shopping cart, ' + cartCount() + (cartCount() === 1 ? ' item' : ' items')
+        "
       >
-        <mat-icon
-          [matBadge]="cartCount()"
-          [matBadgeHidden]="cartCount() === 0"
-          matBadgeSize="small"
-        >
-          shopping_cart
-        </mat-icon>
+        <mat-icon class="scale-110"> shopping_cart </mat-icon>
+
+        <!-- Cart Quantity Badge -->
+        @if (cartCount() > 0) {
+          <span
+            aria-hidden="true"
+            class="pointer-events-none absolute right-0 top-0 z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-[11px] font-bold tabular-nums text-indigo-950 shadow-md"
+          >
+            {{ cartCount() }}
+          </span>
+        }
       </a>
 
+      <!-- User Menu -->
       <button mat-button class="header-icon" [matMenuTriggerFor]="userMenu" aria-label="User menu">
         <span class="inline-flex items-center gap-2">
           <mat-icon>account_circle</mat-icon>
@@ -56,13 +63,17 @@
         </span>
       </button>
 
+      <!-- User Dropdown -->
       <mat-menu #userMenu="matMenu">
         <a mat-menu-item routerLink="/orders">
           <mat-icon>receipt_long</mat-icon>
+
           <span>My Orders</span>
         </a>
+
         <button mat-menu-item (click)="logout()">
           <mat-icon>logout</mat-icon>
+
           <span>Logout</span>
         </button>
       </mat-menu>

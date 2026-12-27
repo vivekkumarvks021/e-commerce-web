@@ -21,14 +21,19 @@ import { ProductService } from '@features/products/services/product';
 import { ProductCard } from '@features/products/components/product-card/product-card';
 
 import { ProductCardSkeleton } from '@features/products/components/product-card-skeleton/product-card-skeleton';
+
 import { CartFacade } from '@features/cart/services/cart.facade';
+
 import { getProductImageUrl } from '@features/products/utils/product-image.util';
 
 @Component({
   selector: 'app-home',
+
   imports: [RouterLink, MatIconModule, ProductCard, ProductCardSkeleton],
+
   templateUrl: './home.html',
   styleUrl: './home.css',
+
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Home implements OnInit {
@@ -44,6 +49,9 @@ export class Home implements OnInit {
 
   readonly skeletonItems = [1, 2, 3, 4, 5, 6];
 
+  // Cart State
+  readonly cartEnabled = this.cartFacade.isReady;
+
   // Latest Products
   readonly latestProducts = computed(() => this.products().slice(0, 6));
 
@@ -52,7 +60,7 @@ export class Home implements OnInit {
 
   readonly heroImage = computed(() => getProductImageUrl(this.heroProduct()?.productImage));
 
-  // Categories with Product Count
+  // Categories With Product Count
   readonly categories = computed(() => {
     const categoryMap = new Map<string, number>();
 
@@ -71,6 +79,7 @@ export class Home implements OnInit {
     this.loadProducts();
   }
 
+  // Load Products
   loadProducts(): void {
     if (this.isLoading()) {
       return;
@@ -103,7 +112,23 @@ export class Home implements OnInit {
       });
   }
 
+  // Get Product Quantity In Cart
+  getCartQuantity(productId: string): number {
+    return this.cartFacade.getCartQuantity(productId);
+  }
+
+  // Add Product To Cart
   onAddToCart(product: Product): void {
     this.cartFacade.addProduct(product);
+  }
+
+  // Increase Product Quantity
+  onIncreaseQuantity(productId: string): void {
+    this.cartFacade.increaseQuantity(productId);
+  }
+
+  // Decrease Quantity Or Remove Product
+  onDecreaseQuantity(productId: string): void {
+    this.cartFacade.decreaseOrRemoveProduct(productId);
   }
 }

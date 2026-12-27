@@ -1,8 +1,12 @@
 <article
-  class="product-card group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all duration-300 hover:border-violet-200 hover:shadow-lg"
+  class="product-card flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white"
 >
   <!-- Product Image -->
-  <div class="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-violet-50">
+  <a
+    [routerLink]="['/products', product().productId]"
+    queryParamsHandling="preserve"
+    class="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-violet-50"
+  >
     @if (showImage()) {
       <img
         [src]="imageUrl()"
@@ -10,8 +14,7 @@
         (error)="onImageError()"
         loading="lazy"
         decoding="async"
-        [class.opacity-60]="!isActive() || isOutOfStock()"
-        class="product-image h-full w-full object-contain p-4 transition-transform duration-300 group-hover:scale-105"
+        class="product-image h-full w-full object-contain p-4"
       />
     } @else {
       <div class="flex flex-col items-center gap-2 text-slate-400">
@@ -20,11 +23,11 @@
         <span class="text-xs"> Image unavailable </span>
       </div>
     }
-  </div>
+  </a>
 
   <!-- Product Information -->
   <div class="flex flex-1 flex-col p-4">
-    <!-- Product Category -->
+    <!-- Category -->
     <span
       class="mb-3 w-fit rounded-full bg-violet-100 px-3 py-1 text-xs font-medium capitalize text-violet-700"
     >
@@ -32,11 +35,11 @@
     </span>
 
     <!-- Product Title -->
-    <h2 class="line-clamp-2 text-lg font-semibold text-brand-text">
+    <h2 class="line-clamp-1 text-lg font-semibold text-brand-text">
       <a
         [routerLink]="['/products', product().productId]"
         queryParamsHandling="preserve"
-        class="transition-colors hover:text-brand-primary"
+        class="hover:text-brand-primary"
       >
         {{ product().title }}
       </a>
@@ -47,53 +50,78 @@
       {{ product().description }}
     </p>
 
-    <!-- Product Price & Stock Availability -->
+    <!-- Product Price And Stock -->
     <div class="mt-auto pt-5">
-      <!-- Price -->
       <span class="text-2xl font-bold text-brand-primary">
         {{ product().price | currency: 'INR' : 'symbol' : '1.0-2' }}
       </span>
 
       <!-- Stock Availability -->
-      <div class="mt-2 flex min-h-5 items-center gap-1.5">
+      <div class="mt-2 min-h-5">
         @if (!isActive()) {
-          <span class="text-xs font-medium text-slate-500"> Currently unavailable </span>
+          <p class="text-xs font-medium text-red-600">Product unavailable</p>
         } @else if (isOutOfStock()) {
-          <span class="text-xs font-medium text-red-600"> Currently out of stock </span>
+          <p class="text-xs font-medium text-red-600">Out of stock</p>
+        } @else if (isStockLimitReached()) {
+          <p class="text-xs font-medium text-amber-600">Stock limit reached</p>
         } @else if (isLowStock()) {
-          <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-
-          <span class="text-xs font-semibold text-amber-600">
-            Only {{ stockQuantity() }} left in stock
-          </span>
+          <p class="text-xs font-medium text-amber-600">Only {{ stockQuantity() }} left in stock</p>
         } @else {
-          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-
-          <span class="text-xs font-medium text-emerald-600"> In stock </span>
+          <p class="text-xs font-medium text-emerald-600">In stock</p>
         }
       </div>
     </div>
 
-    <!-- Add To Cart -->
-    <button
-      type="button"
-      [disabled]="!canAddToCart()"
-      (click)="onAddToCart()"
-      [class.bg-brand-primary]="canAddToCart()"
-      [class.text-white]="canAddToCart()"
-      [class.bg-slate-100]="!canAddToCart()"
-      [class.text-slate-400]="!canAddToCart()"
-      class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition enabled:hover:bg-violet-800 disabled:cursor-not-allowed"
-    >
-      @if (!isActive() || isOutOfStock()) {
-        <mat-icon> remove_shopping_cart </mat-icon>
-      } @else if (isStockLimitReached()) {
-        <mat-icon> inventory_2 </mat-icon>
-      } @else {
-        <mat-icon> shopping_cart </mat-icon>
-      }
+    <!-- Cart Actions -->
+    <div class="mt-4">
+      @if (isAddedToCart()) {
+        <!-- Quantity Selector -->
+        <div
+          class="flex h-12 w-full items-center justify-between overflow-hidden rounded-xl border border-violet-200 bg-violet-50"
+        >
+          <!-- Decrease Quantity -->
+          <button
+            type="button"
+            (click)="onDecreaseQuantity()"
+            [disabled]="!canDecrease()"
+            [attr.aria-label]="'Decrease quantity of ' + product().title"
+            class="flex h-full w-12 shrink-0 items-center justify-center text-brand-primary transition-colors hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <mat-icon>remove</mat-icon>
+          </button>
 
-      {{ cartButtonLabel() }}
-    </button>
+          <!-- Current Quantity -->
+          <span
+            class="flex-1 text-center text-base font-bold tabular-nums text-brand-primary"
+            aria-live="polite"
+          >
+            {{ cartQuantity() }}
+          </span>
+
+          <!-- Increase Quantity -->
+          <button
+            type="button"
+            (click)="onIncreaseQuantity()"
+            [disabled]="!canIncrease()"
+            [attr.aria-label]="'Increase quantity of ' + product().title"
+            class="flex h-full w-12 shrink-0 items-center justify-center text-brand-primary transition-colors hover:bg-violet-200 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <mat-icon>add</mat-icon>
+          </button>
+        </div>
+      } @else {
+        <!-- Add To Cart Button -->
+        <button
+          type="button"
+          [disabled]="!canAddToCart()"
+          (click)="onAddToCart()"
+          class="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-violet-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+        >
+          <mat-icon>shopping_cart</mat-icon>
+
+          {{ cartButtonLabel() }}
+        </button>
+      }
+    </div>
   </div>
 </article>

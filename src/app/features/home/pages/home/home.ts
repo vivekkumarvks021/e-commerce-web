@@ -16,7 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import { Product } from '@features/products/models/product.model';
-import { ProductService } from '@features/products/services/product.service';
+import { ProductService } from '@features/products/services/product';
 
 import { ProductCard } from '@features/products/components/product-card/product-card';
 

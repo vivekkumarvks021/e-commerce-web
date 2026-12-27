@@ -29,7 +29,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 
 import { Product } from '../../models/product.model';
-import { ProductService } from '../../services/product.service';
+import { ProductService } from '../../services/product';
 import { getProductImageUrl } from '../../utils/product-image.util';
 import { CartFacade } from '@features/cart/services/cart.facade';
 

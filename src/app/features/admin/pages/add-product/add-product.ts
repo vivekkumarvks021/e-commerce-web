@@ -3,11 +3,10 @@ import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angula
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { MatSelectModule } from '@angular/material/select';
 
-import { AdminCategoryService, Category } from '../../services/admin-category';
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { MatSelectModule } from '@angular/material/select';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
@@ -15,9 +14,13 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 
 import { finalize } from 'rxjs';
+
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { environment } from '@env/environment';
+
+import { AdminCategoryService, Category } from '../../services/admin-category';
+
 import { AdminProductService } from '../../services/admin-product';
 
 @Component({
@@ -47,6 +50,8 @@ export class AddProduct implements OnInit {
 
   readonly isEditMode = this.productId !== null;
 
+  readonly maxStockQuantity = Number.MAX_SAFE_INTEGER;
+
   // Loading State
   readonly isLoadingProduct = signal(false);
   readonly isSubmitting = signal(false);
@@ -63,6 +68,7 @@ export class AddProduct implements OnInit {
   readonly submitError = signal<string | null>(null);
   readonly loadError = signal<string | null>(null);
 
+  // Category State
   readonly categories = signal<Category[]>([]);
   readonly isLoadingCategories = signal(false);
   readonly categoryLoadError = signal<string | null>(null);
@@ -76,6 +82,19 @@ export class AddProduct implements OnInit {
     description: ['', [Validators.required, Validators.pattern(/\S/)]],
 
     category: ['', [Validators.required, Validators.pattern(/\S/)]],
+
+    stockQuantity: [
+      {
+        value: 0,
+        disabled: this.isEditMode,
+      },
+      [
+        Validators.required,
+        Validators.min(0),
+        Validators.max(this.maxStockQuantity),
+        Validators.pattern(/^\d+$/),
+      ],
+    ],
   });
 
   constructor() {
@@ -94,7 +113,9 @@ export class AddProduct implements OnInit {
 
   // Load Existing Product
   loadProduct(): void {
-    if (!this.productId || this.isLoadingProduct()) return;
+    if (!this.productId || this.isLoadingProduct()) {
+      return;
+    }
 
     this.isLoadingProduct.set(true);
     this.loadError.set(null);
@@ -109,12 +130,18 @@ export class AddProduct implements OnInit {
         next: (product) => {
           this.productForm.patchValue({
             title: product.title,
+
             price: product.price,
+
             description: product.description,
+
             category: product.category.trim().toLowerCase(),
+
+            stockQuantity: product.stockQuantity,
           });
 
           const baseUrl = environment.apiUrl.replace(/\/$/, '');
+
           const imagePath = product.productImage.replace(/^\/+/, '');
 
           this.existingImage.set(`${baseUrl}/${imagePath}`);
@@ -129,6 +156,7 @@ export class AddProduct implements OnInit {
   // Image Selection
   onImageSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
+
     const file = input.files?.[0];
 
     this.clearImage();
@@ -138,21 +166,27 @@ export class AddProduct implements OnInit {
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 
     if (!allowedTypes.includes(file.type)) {
-      this.imageError.set('Only JPEG, PNG and WebP are allowed.');
+      this.imageError.set('Only JPEG, PNG, WebP and AVIF are allowed.');
+
       input.value = '';
+
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
       this.imageError.set('Image size must not exceed 5 MB.');
+
       input.value = '';
+
       return;
     }
 
     this.selectedImage.set(file);
+
     this.imagePreview.set(URL.createObjectURL(file));
   }
 
+  // Remove Selected Image
   removeImage(input: HTMLInputElement): void {
     this.clearImage();
     input.value = '';
@@ -176,40 +210,71 @@ export class AddProduct implements OnInit {
 
   // Submit Product
   onSubmit(): void {
-    if (this.isSubmitting() || this.isLoadingProduct() || this.loadError()) {
+    if (
+      this.isSubmitting() ||
+      this.isLoadingProduct() ||
+      this.loadError() ||
+      this.isLoadingCategories() ||
+      this.categoryLoadError()
+    ) {
       return;
     }
 
     this.submitError.set(null);
+
     this.productForm.markAllAsTouched();
 
     const image = this.selectedImage();
 
+    // Image Mandatory For New Product
     if (!this.isEditMode && !image) {
       this.imageError.set('Product image is required.');
+
       return;
     }
 
-    if (this.productForm.invalid || this.imageError()) return;
+    if (this.productForm.invalid || this.imageError()) {
+      return;
+    }
 
-    const { title, price, description, category } = this.productForm.getRawValue();
+    const { title, price, description, category, stockQuantity } = this.productForm.getRawValue();
 
+    // Validate Product Title
     if (title.trim().length < 3) {
       this.submitError.set('Product title must contain at least 3 characters.');
+
       return;
     }
 
+    // Validate Category
     if (!this.categoryExists(category)) {
       this.submitError.set('Please select a valid category.');
+
       return;
     }
 
+    // Validate Initial Stock
+    if (!this.isEditMode && (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0)) {
+      this.submitError.set('Enter a valid non-negative stock quantity.');
+
+      return;
+    }
+
+    // Prepare Form Data
     const formData = new FormData();
 
     formData.append('title', title.trim());
+
     formData.append('price', price.trim());
+
     formData.append('description', description.trim());
+
     formData.append('category', category.trim());
+
+    // Initial Stock Only For New Product
+    if (!this.isEditMode) {
+      formData.append('stockQuantity', String(stockQuantity));
+    }
 
     if (image) {
       formData.append('productImage', image);
@@ -241,6 +306,7 @@ export class AddProduct implements OnInit {
       });
   }
 
+  // Extract API Error
   private getErrorMessage(error: unknown, fallback: string): string {
     if (error instanceof HttpErrorResponse && typeof error.error?.message === 'string') {
       return error.error.message;
@@ -249,6 +315,7 @@ export class AddProduct implements OnInit {
     return error instanceof Error ? error.message : fallback;
   }
 
+  // Load Categories
   loadCategories(): void {
     if (this.isLoadingCategories()) return;
 
@@ -259,18 +326,21 @@ export class AddProduct implements OnInit {
       .getCategories()
       .pipe(
         takeUntilDestroyed(this.destroyRef),
+
         finalize(() => this.isLoadingCategories.set(false)),
       )
       .subscribe({
         next: (categories) => {
           this.categories.set(categories);
         },
+
         error: (error: unknown) => {
           this.categoryLoadError.set(this.getErrorMessage(error, 'Unable to load categories.'));
         },
       });
   }
 
+  // Validate Selected Category
   categoryExists(categoryName: string): boolean {
     return this.categories().some((category) => category.categoryName === categoryName);
   }

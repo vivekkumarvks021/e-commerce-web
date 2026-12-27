@@ -1,18 +1,19 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { map } from 'rxjs';
-import { Product } from '@features/products/models/product.model';
+
+import {
+  Product,
+  ProductStatusFilter,
+  ProductListResponse,
+  ProductDetailsResponse,
+} from '@features/products/models/product.model';
+
 import { environment } from '@env/environment';
 
 interface AdminProductResponse {
   success: boolean;
   message: string;
-}
-
-interface ProductsResponse {
-  success: boolean;
-  products: Product[];
-  message?: string;
 }
 
 @Injectable({
@@ -23,6 +24,7 @@ export class AdminProductService {
 
   private readonly apiUrl = `${environment.apiUrl}/products`;
 
+  // Add Product
   addProduct(payload: FormData) {
     return this.http.post<AdminProductResponse>(this.apiUrl, payload).pipe(
       map((response) => {
@@ -35,15 +37,19 @@ export class AdminProductService {
     );
   }
 
-  getProducts() {
+  // Get Products
+  getProducts(status: ProductStatusFilter = 'active') {
     return this.http
-      .get<ProductsResponse>(this.apiUrl, {
-        params: { sort: 'desc' },
+      .get<ProductListResponse>(this.apiUrl, {
+        params: {
+          sort: 'desc',
+          status,
+        },
       })
       .pipe(
         map((response) => {
           if (!response.success) {
-            throw new Error(response.message || 'Unable to fetch products');
+            throw new Error(response.message || 'Unable to fetch products.');
           }
 
           return response.products;
@@ -51,6 +57,7 @@ export class AdminProductService {
       );
   }
 
+  // Delete Product (Soft Delete)
   deleteProduct(productId: string) {
     return this.http
       .delete<AdminProductResponse>(`${this.apiUrl}/${encodeURIComponent(productId)}`)
@@ -65,13 +72,12 @@ export class AdminProductService {
       );
   }
 
+  // Get Product Details
   getProduct(productId: string) {
     return this.http
-      .get<{ success: boolean; product: Product[] }>(
-        `${this.apiUrl}/${encodeURIComponent(productId)}`,
-      )
+      .get<ProductDetailsResponse>(`${this.apiUrl}/${encodeURIComponent(productId)}`)
       .pipe(
-        map((response) => {
+        map((response): Product => {
           if (!response.success || !response.product?.length) {
             throw new Error('Product not found.');
           }
@@ -81,6 +87,7 @@ export class AdminProductService {
       );
   }
 
+  // Update Product Details
   updateProduct(productId: string, payload: FormData) {
     return this.http
       .put<AdminProductResponse>(`${this.apiUrl}/${encodeURIComponent(productId)}`, payload)

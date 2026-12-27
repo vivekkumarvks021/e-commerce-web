@@ -5,7 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, finalize, map } from 'rxjs';
 import { MatIconModule } from '@angular/material/icon';
-import { ProductService } from '../../services/product.service';
+import { ProductService } from '../../services/product';
 import { Product } from '../../models/product.model';
 import { ProductCard } from '../../components/product-card/product-card';
 import { ProductCardSkeleton } from '../../components/product-card-skeleton/product-card-skeleton';

@@ -135,7 +135,7 @@ export class AddProduct implements OnInit {
 
     if (!file) return;
 
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 
     if (!allowedTypes.includes(file.type)) {
       this.imageError.set('Only JPEG, PNG and WebP are allowed.');

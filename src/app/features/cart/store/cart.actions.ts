@@ -19,13 +19,22 @@ export const cartActions = createActionGroup({
       version: number;
     }>(),
 
-    'Add Product': props<{ product: Product }>(),
+    'Add Product': props<{
+      product: Product;
+      quantity: number;
+    }>(),
 
-    'Remove Product': props<{ productId: string }>(),
+    'Remove Product': props<{
+      productId: string;
+    }>(),
 
-    'Increase Quantity': props<{ productId: string }>(),
+    'Increase Quantity': props<{
+      productId: string;
+    }>(),
 
-    'Decrease Quantity': props<{ productId: string }>(),
+    'Decrease Quantity': props<{
+      productId: string;
+    }>(),
 
     'Clear Cart': emptyProps(),
 
@@ -37,10 +46,12 @@ export const cartActions = createActionGroup({
     'Save Cart Failure': props<{
       error: string;
       version: number;
+      serverCart: CartSnapshot | null;
     }>(),
 
     'Retry Save': emptyProps(),
 
     'Reset Cart': emptyProps(),
+    'Resolve Stock Conflicts': emptyProps(),
   },
 });

@@ -1,4 +1,4 @@
-import { Product } from '@features/products/models/product.model';
+import { Product, StockConflict } from '@features/products/models/product.model';
 
 export interface CartItem {
   product: Product;
@@ -14,6 +14,7 @@ export interface CartSnapshot {
   cartId: string | null;
   items: CartItem[];
   unavailableProductIds: string[];
+  stockConflicts: StockConflict[];
 }
 
 export interface CartResponse {
@@ -25,8 +26,13 @@ export interface CartResponse {
 export interface CartState extends CartSnapshot {
   loading: boolean;
   loaded: boolean;
+
   pendingSaves: number;
+  saveRevision: number;
+  hasUnsavedChanges: boolean;
+
   loadError: string | null;
   saveError: string | null;
+
   sessionVersion: number;
 }

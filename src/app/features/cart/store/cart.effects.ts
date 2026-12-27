@@ -9,6 +9,7 @@ import {
   of,
   catchError,
   concatMap,
+  distinctUntilChanged,
   filter,
   map,
   switchMap,
@@ -18,6 +19,7 @@ import {
 
 import { cartActions } from './cart.actions';
 import { selectCartState } from './cart.reducer';
+
 import { CartService } from '../services/cart.service';
 
 @Injectable()
@@ -28,6 +30,7 @@ export class CartEffects {
 
   private readonly cartState = this.store.selectSignal(selectCartState);
 
+  // Load Cart
   readonly loadCart$ = createEffect(() =>
     this.actions$.pipe(
       ofType(cartActions.loadCart),
@@ -43,7 +46,7 @@ export class CartEffects {
             }),
           ),
 
-          catchError((error) =>
+          catchError((error: unknown) =>
             of(
               cartActions.loadCartFailure({
                 error: this.getErrorMessage(error),
@@ -58,6 +61,7 @@ export class CartEffects {
     ),
   );
 
+  // Save Cart
   readonly saveCart$ = createEffect(() =>
     this.actions$.pipe(
       ofType(
@@ -66,15 +70,18 @@ export class CartEffects {
         cartActions.increaseQuantity,
         cartActions.decreaseQuantity,
         cartActions.clearCart,
+        cartActions.resolveStockConflicts,
         cartActions.retrySave,
       ),
 
       withLatestFrom(this.store.select(selectCartState)),
 
-      filter(([, state]) => state.loaded),
+      filter(([, state]) => state.loaded && state.pendingSaves > 0),
 
       map(([, state]) => ({
         version: state.sessionVersion,
+
+        revision: state.saveRevision,
 
         products: state.items.map((item) => ({
           productId: item.product.productId,
@@ -82,6 +89,13 @@ export class CartEffects {
         })),
       })),
 
+      // Ignore Rejected Or Duplicate Mutations
+      distinctUntilChanged(
+        (previous, current) =>
+          previous.version === current.version && previous.revision === current.revision,
+      ),
+
+      // Process Save Requests Sequentially
       concatMap(({ products, version }) => {
         const state = this.cartState();
 
@@ -97,20 +111,56 @@ export class CartEffects {
             }),
           ),
 
-          catchError((error) =>
-            of(
+          catchError((error: unknown) => {
+            const message = this.getErrorMessage(error);
+
+            // Handle Inventory Conflicts
+            if (this.isInventoryConflict(error)) {
+              return this.cartService.getCart().pipe(
+                map((cart) =>
+                  cartActions.saveCartFailure({
+                    error: message,
+                    version,
+                    serverCart: cart,
+                  }),
+                ),
+
+                catchError(() =>
+                  of(
+                    cartActions.saveCartFailure({
+                      error: message,
+                      version,
+                      serverCart: null,
+                    }),
+                  ),
+                ),
+              );
+            }
+
+            // Handle Other API Errors
+            return of(
               cartActions.saveCartFailure({
-                error: this.getErrorMessage(error),
+                error: message,
                 version,
+                serverCart: null,
               }),
-            ),
-          ),
+            );
+          }),
 
           takeUntil(this.actions$.pipe(ofType(cartActions.resetCart, cartActions.loadCart))),
         );
       }),
     ),
   );
+
+  // Identify Inventory Conflict
+  private isInventoryConflict(error: unknown): boolean {
+    if (!(error instanceof HttpErrorResponse) || error.status !== 409) {
+      return false;
+    }
+
+    return ['INSUFFICIENT_STOCK', 'PRODUCT_UNAVAILABLE'].includes(error.error?.code);
+  }
 
   private getErrorMessage(error: unknown): string {
     if (error instanceof HttpErrorResponse && typeof error.error?.message === 'string') {

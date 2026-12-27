@@ -1,184 +1,406 @@
-<section class="mx-auto max-w-7xl px-6 py-10">
+<section class="mx-auto max-w-7xl px-4 py-10 sm:px-6">
   <!-- Page Header -->
-  <div class="mb-8 flex items-center justify-between gap-4">
+  <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
     <div>
       <h1 class="text-3xl font-bold text-brand-secondary">Shopping Cart</h1>
 
-      <p class="mt-2 text-sm text-slate-500">{{ count() }} items in your cart</p>
+      @if (isReady()) {
+        <p class="mt-2 text-sm text-slate-500">
+          {{ count() }} {{ count() === 1 ? 'item' : 'items' }} in your cart
+        </p>
+      }
     </div>
 
-    @if (!isEmpty()) {
+    @if (isReady() && (!isEmpty() || hasUnavailableProducts())) {
       <button
         type="button"
         (click)="clearCart()"
-        class="text-sm font-medium text-red-600 hover:text-red-700"
+        class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
       >
+        <mat-icon>delete_sweep</mat-icon>
         Clear cart
       </button>
     }
   </div>
 
-  @if (isEmpty()) {
-    <!-- Empty Cart -->
-    <div
-      class="flex flex-col items-center rounded-3xl border border-slate-200 bg-white p-16 text-center"
-    >
-      <div class="rounded-full bg-violet-100 p-6">
-        <mat-icon class="empty-cart-icon text-brand-primary"> shopping_cart </mat-icon>
-      </div>
+  @if (isLoading()) {
+    <!-- Initial Loading State -->
+    <div class="flex flex-col items-center rounded-3xl bg-white p-16">
+      <mat-icon class="animate-spin text-brand-primary"> sync </mat-icon>
 
-      <h2 class="mt-6 text-2xl font-bold text-brand-secondary">Your cart is empty</h2>
-
-      <p class="mt-3 text-slate-500">Explore products and add your favourites to your cart.</p>
-
-      <a
-        routerLink="/products"
-        class="mt-6 rounded-xl bg-brand-primary px-6 py-3 font-medium text-white hover:bg-violet-800"
-      >
-        Start shopping
-      </a>
+      <p class="mt-4 text-slate-500">Loading your cart...</p>
     </div>
+  } @else if (loadError(); as error) {
+    <!-- Load Error -->
+    <div class="rounded-2xl border border-red-200 bg-white p-12 text-center">
+      <mat-icon class="text-red-500">error_outline</mat-icon>
+
+      <h2 class="mt-4 text-xl font-bold text-brand-secondary">Unable to load cart</h2>
+
+      <p class="mt-2 text-sm text-slate-500" role="alert">
+        {{ error }}
+      </p>
+
+      <button
+        type="button"
+        (click)="retryLoad()"
+        class="mt-5 rounded-xl bg-brand-primary px-6 py-3 font-semibold text-white"
+      >
+        Try Again
+      </button>
+    </div>
+  } @else if (!isReady()) {
+    <div class="rounded-2xl bg-white p-12 text-center text-slate-500">Preparing your cart...</div>
   } @else {
-    <div class="grid items-start gap-8 lg:grid-cols-[1fr_340px]">
-      <!-- Cart Items -->
-      <div class="flex flex-col gap-4">
-        @for (item of cartItems(); track item.product.productId) {
-          <article
-            class="cart-item flex flex-wrap gap-5 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-nowrap"
+    <!-- Cart Synchronization Error -->
+    @if (saveError(); as error) {
+      <div
+        class="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4"
+        role="alert"
+      >
+        <div class="flex items-start gap-3">
+          <mat-icon class="shrink-0 text-red-600"> error_outline </mat-icon>
+
+          <div>
+            <p class="font-semibold text-red-700">Cart update could not be applied</p>
+
+            <p class="mt-1 text-sm text-red-600">
+              {{ error }}
+            </p>
+
+            @if (hasUnsavedChanges()) {
+              <p class="mt-1 text-xs text-red-600">
+                Synchronize your cart before proceeding to checkout.
+              </p>
+            } @else {
+              <p class="mt-1 text-xs text-red-600">
+                Your cart has been restored to its latest saved state.
+              </p>
+            }
+          </div>
+        </div>
+
+        @if (hasUnsavedChanges()) {
+          <button
+            type="button"
+            (click)="retrySave()"
+            [disabled]="isSaving()"
+            class="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
           >
-            <!-- Image -->
-            <a
-              [routerLink]="['/products', item.product.productId]"
-              class="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-violet-50"
-              [attr.aria-label]="item.product.title"
-            >
-              @if (showImage(item.imageUrl)) {
-                <img
-                  [src]="item.imageUrl"
-                  [alt]="item.product.title"
-                  (error)="onImageError(item.imageUrl)"
-                  class="h-full w-full object-contain p-2"
-                />
-              } @else {
-                <mat-icon class="text-slate-400"> inventory_2 </mat-icon>
-              }
-            </a>
-
-            <!-- Product Information -->
-            <div class="min-w-0 flex-1">
-              <span class="text-xs font-medium text-brand-primary">
-                {{ item.product.category }}
-              </span>
-
-              <h2 class="mt-1 text-lg font-semibold text-brand-text">
-                <a
-                  [routerLink]="['/products', item.product.productId]"
-                  class="hover:text-brand-primary"
-                >
-                  {{ item.product.title }}
-                </a>
-              </h2>
-
-              <p class="mt-2 font-medium text-slate-600">
-                {{ item.product.price | currency: 'INR' }}
-              </p>
-
-              <!-- Quantity Controls -->
-              <div
-                class="mt-4 flex w-fit items-center overflow-hidden rounded-lg border border-slate-200"
-              >
-                <button
-                  type="button"
-                  [disabled]="item.quantity === 1"
-                  (click)="decreaseQuantity(item.product.productId)"
-                  [attr.aria-label]="'Decrease quantity of ' + item.product.title"
-                  class="flex items-center px-3 py-2 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <mat-icon>remove</mat-icon>
-                </button>
-
-                <span class="min-w-10 px-3 text-center text-sm font-semibold">
-                  {{ item.quantity }}
-                </span>
-
-                <button
-                  type="button"
-                  (click)="increaseQuantity(item.product.productId)"
-                  [attr.aria-label]="'Increase quantity of ' + item.product.title"
-                  class="flex items-center px-3 py-2 hover:bg-violet-50"
-                >
-                  <mat-icon>add</mat-icon>
-                </button>
-              </div>
-            </div>
-
-            <!-- Price and Remove -->
-            <div class="flex flex-col items-end justify-between gap-4">
-              <button
-                type="button"
-                (click)="removeProduct(item.product.productId)"
-                [attr.aria-label]="'Remove ' + item.product.title"
-                class="rounded-lg p-2 text-red-500 transition hover:bg-red-50"
-              >
-                <mat-icon>delete_outline</mat-icon>
-              </button>
-
-              <p class="text-xl font-bold text-brand-primary">
-                {{ item.itemTotal | currency: 'INR' }}
-              </p>
-            </div>
-          </article>
+            <mat-icon>refresh</mat-icon>
+            Retry
+          </button>
         }
+      </div>
+    }
+
+    <!-- Inventory Warning -->
+    @if (hasStockConflicts() || hasUnavailableProducts()) {
+      <div
+        class="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-5"
+        role="alert"
+      >
+        <mat-icon class="shrink-0 text-amber-600"> warning_amber </mat-icon>
+
+        <div>
+          <p class="font-semibold text-amber-900">Some items in your cart need attention</p>
+
+          <p class="mt-1 text-sm text-amber-800">
+            Update product quantities or remove unavailable products before proceeding to checkout.
+          </p>
+        </div>
+      </div>
+    }
+
+    <!-- Missing Products -->
+    @if (missingProductIds().length) {
+      <div
+        class="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-red-200 bg-white p-4"
+      >
+        <div>
+          <p class="font-semibold text-red-700">
+            {{ missingProductIds().length }}
+            unavailable
+            {{ missingProductIds().length === 1 ? 'product' : 'products' }}
+          </p>
+
+          <p class="mt-1 text-sm text-slate-500">
+            These products no longer exist in the catalogue.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          (click)="removeMissingProducts()"
+          [disabled]="isSaving()"
+          class="rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 hover:bg-red-100 disabled:opacity-50"
+        >
+          Remove unavailable products
+        </button>
+      </div>
+    }
+
+    @if (isEmpty()) {
+      <!-- Empty Cart -->
+      <div
+        class="flex flex-col items-center rounded-3xl border border-slate-200 bg-white p-12 text-center sm:p-16"
+      >
+        <div class="rounded-full bg-violet-100 p-6">
+          <mat-icon class="empty-cart-icon text-brand-primary"> shopping_cart </mat-icon>
+        </div>
+
+        <h2 class="mt-6 text-2xl font-bold text-brand-secondary">Your cart is empty</h2>
+
+        <p class="mt-3 text-slate-500">Explore products and add your favourites to your cart.</p>
 
         <a
           routerLink="/products"
-          class="mt-3 flex w-fit items-center gap-2 text-sm font-semibold text-brand-primary hover:underline"
+          class="mt-6 rounded-xl bg-brand-primary px-6 py-3 font-medium text-white hover:bg-violet-800"
         >
-          <mat-icon>arrow_back</mat-icon>
-          Continue shopping
+          Start shopping
         </a>
       </div>
+    } @else {
+      <div class="grid items-start gap-8 lg:grid-cols-[1fr_340px]">
+        <!-- Cart Items -->
+        <div class="flex flex-col gap-4">
+          @for (item of cartItems(); track item.product.productId) {
+            <article
+              class="cart-item rounded-2xl border bg-white p-5 transition-colors"
+              [class.border-red-200]="item.isUnavailable || item.hasInsufficientStock"
+              [class.border-slate-200]="!item.isUnavailable && !item.hasInsufficientStock"
+            >
+              <div class="flex flex-wrap gap-5 sm:flex-nowrap">
+                <!-- Product Image -->
+                <a
+                  [routerLink]="item.isUnavailable ? null : ['/products', item.product.productId]"
+                  [attr.aria-label]="item.product.title"
+                  class="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-violet-50"
+                >
+                  @if (showImage(item.imageUrl)) {
+                    <img
+                      [src]="item.imageUrl"
+                      [alt]="item.product.title"
+                      (error)="onImageError(item.imageUrl)"
+                      [class.opacity-60]="item.isUnavailable"
+                      class="h-full w-full object-contain p-2"
+                    />
+                  } @else {
+                    <mat-icon class="text-slate-400"> inventory_2 </mat-icon>
+                  }
+                </a>
 
-      <!-- Order Summary -->
-      <aside class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 class="text-xl font-bold text-brand-secondary">Order Summary</h2>
+                <!-- Product Information -->
+                <div class="min-w-0 flex-1">
+                  <span class="text-xs font-medium capitalize text-brand-primary">
+                    {{ item.product.category }}
+                  </span>
 
-        <div class="mt-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <span class="text-sm text-slate-500"> Total items </span>
+                  <h2 class="mt-1 text-lg font-semibold text-brand-text">
+                    <a
+                      [routerLink]="
+                        item.isUnavailable ? null : ['/products', item.product.productId]
+                      "
+                      class="hover:text-brand-primary"
+                    >
+                      {{ item.product.title }}
+                    </a>
+                  </h2>
 
-            <span class="font-medium">
-              {{ count() }}
-            </span>
+                  <p class="mt-2 font-medium text-slate-600">
+                    {{ item.product.price | currency: 'INR' }}
+                  </p>
+
+                  <!-- Stock Availability -->
+                  @if (item.isUnavailable) {
+                    <p class="mt-2 text-sm font-medium text-red-600">Product no longer available</p>
+                  } @else if (item.isOutOfStock) {
+                    <p class="mt-2 text-sm font-medium text-red-600">Out of stock</p>
+                  } @else if (item.hasInsufficientStock) {
+                    <p class="mt-2 text-sm font-medium text-red-600">
+                      Only {{ item.availableQuantity }} units available
+                    </p>
+                  } @else if (item.availableQuantity <= 5) {
+                    <p class="mt-2 text-sm font-medium text-amber-600">
+                      Only {{ item.availableQuantity }} left in stock
+                    </p>
+                  } @else {
+                    <p class="mt-2 text-sm font-medium text-emerald-600">In stock</p>
+                  }
+
+                  <!-- Quantity Controls -->
+                  <div class="mt-4 flex flex-wrap items-center gap-3">
+                    <div
+                      class="flex w-fit items-center overflow-hidden rounded-lg border border-slate-200"
+                    >
+                      <button
+                        type="button"
+                        [disabled]="!item.canDecrease"
+                        (click)="decreaseQuantity(item.product.productId)"
+                        [attr.aria-label]="'Decrease quantity of ' + item.product.title"
+                        class="flex items-center px-3 py-2 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <mat-icon>remove</mat-icon>
+                      </button>
+
+                      <span class="min-w-12 px-3 text-center text-sm font-semibold tabular-nums">
+                        {{ item.quantity }}
+                      </span>
+
+                      <button
+                        type="button"
+                        [disabled]="!item.canIncrease"
+                        (click)="increaseQuantity(item.product.productId)"
+                        [attr.aria-label]="'Increase quantity of ' + item.product.title"
+                        class="flex items-center px-3 py-2 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <mat-icon>add</mat-icon>
+                      </button>
+                    </div>
+
+                    @if (
+                      !item.canIncrease &&
+                      !item.hasInsufficientStock &&
+                      !item.isOutOfStock &&
+                      !item.isUnavailable
+                    ) {
+                      <span class="text-xs text-slate-500"> Stock limit reached </span>
+                    }
+                  </div>
+                </div>
+
+                <!-- Price And Remove -->
+                <div class="flex flex-col items-end justify-between gap-4">
+                  <button
+                    type="button"
+                    (click)="removeProduct(item.product.productId)"
+                    [attr.aria-label]="'Remove ' + item.product.title"
+                    class="rounded-lg p-2 text-red-500 transition hover:bg-red-50"
+                  >
+                    <mat-icon>delete_outline</mat-icon>
+                  </button>
+
+                  <p class="text-xl font-bold tabular-nums text-brand-primary">
+                    {{ item.itemTotal | currency: 'INR' }}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Product Conflict Message -->
+              @if (item.isUnavailable || item.isOutOfStock) {
+                <div
+                  class="mt-4 flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3"
+                >
+                  <p class="text-sm text-red-700">Remove this product to continue checkout.</p>
+
+                  <button
+                    type="button"
+                    (click)="removeProduct(item.product.productId)"
+                    class="shrink-0 text-sm font-semibold text-red-600 hover:underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              } @else if (item.hasInsufficientStock) {
+                <div class="mt-4 flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3">
+                  <mat-icon class="shrink-0 text-amber-600"> info_outline </mat-icon>
+
+                  <p class="text-sm text-amber-800">
+                    You have {{ item.quantity }} units in your cart, but only
+                    {{ item.availableQuantity }} are available. Please reduce the quantity.
+                  </p>
+                </div>
+              }
+            </article>
+          }
+
+          <!-- Continue Shopping -->
+          <a
+            routerLink="/products"
+            class="mt-3 flex w-fit items-center gap-2 text-sm font-semibold text-brand-primary hover:underline"
+          >
+            <mat-icon>arrow_back</mat-icon>
+            Continue shopping
+          </a>
+        </div>
+
+        <!-- Order Summary -->
+        <aside
+          class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:sticky lg:top-6"
+        >
+          <div class="flex items-center gap-3">
+            <mat-icon class="text-brand-primary"> receipt_long </mat-icon>
+
+            <h2 class="text-xl font-bold text-brand-secondary">Order Summary</h2>
           </div>
 
-          <div class="flex items-center justify-between">
-            <span class="text-sm text-slate-500"> Subtotal </span>
+          <div class="mt-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-slate-500"> Total items </span>
 
-            <span class="font-medium">
+              <span class="font-medium tabular-nums text-slate-800">
+                {{ count() }}
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-slate-500"> Items subtotal </span>
+
+              <span class="font-medium tabular-nums text-slate-800">
+                {{ subtotal() | currency: 'INR' }}
+              </span>
+            </div>
+          </div>
+
+          <hr class="my-6 border-slate-200" />
+
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-lg font-semibold text-brand-text"> Subtotal </span>
+
+            <span class="text-2xl font-bold tabular-nums text-brand-primary">
               {{ subtotal() | currency: 'INR' }}
             </span>
           </div>
-        </div>
 
-        <hr class="my-6 border-slate-200" />
+          <!-- Stable Checkout Button -->
+          <a
+            [routerLink]="canCheckout() ? '/checkout' : null"
+            [attr.aria-disabled]="!canCheckout()"
+            [attr.tabindex]="canCheckout() ? null : -1"
+            [class]="checkoutButtonClass()"
+            class="mt-6 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-5 py-4 text-center font-bold shadow-sm transition-colors"
+          >
+            Proceed to Checkout
+            <mat-icon>arrow_forward</mat-icon>
+          </a>
 
-        <div class="flex items-center justify-between">
-          <span class="text-lg font-semibold text-brand-text"> Subtotal </span>
+          <!-- Reserved Status Area: Prevent Layout Shift -->
+          <div
+            class="mt-3 flex min-h-10 items-center justify-center"
+            role="status"
+            aria-live="polite"
+          >
+            @if (hasStockConflicts() || hasUnavailableProducts()) {
+              <p class="text-center text-xs leading-relaxed text-amber-600">
+                Update unavailable items to continue.
+              </p>
+            } @else if (isSaving() && showSaveIndicator()) {
+              <div class="flex items-center gap-2 text-slate-500">
+                <span
+                  class="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-violet-200 border-t-violet-600"
+                  aria-hidden="true"
+                ></span>
 
-          <span class="text-2xl font-bold text-brand-primary">
-            {{ subtotal() | currency: 'INR' }}
-          </span>
-        </div>
-
-        <a
-          routerLink="/checkout"
-          class="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-4 font-bold text-indigo-950 shadow-sm transition hover:bg-amber-500"
-        >
-          Proceed to Checkout
-          <mat-icon>arrow_forward</mat-icon>
-        </a>
-      </aside>
-    </div>
+                <span class="text-xs"> Saving your changes... </span>
+              </div>
+            } @else if (!isSaving() && hasUnsavedChanges()) {
+              <p class="text-center text-xs leading-relaxed text-red-600">
+                Synchronize your cart before checkout.
+              </p>
+            }
+          </div>
+        </aside>
+      </div>
+    }
   }
 </section>

@@ -1,0 +1,19 @@
+.rating-star {
+  width: 38px;
+  height: 38px;
+  font-size: 38px;
+  line-height: 38px;
+}
+
+@media (max-width: 480px) {
+  .rating-star {
+    width: 32px;
+    height: 32px;
+    font-size: 32px;
+    line-height: 32px;
+  }
+}
+
+.rating-button:disabled {
+  transform: none;
+}

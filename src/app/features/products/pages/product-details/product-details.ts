@@ -38,10 +38,12 @@ import { getProductImageUrl } from '../../utils/product-image.util';
 
 import { CartFacade } from '@features/cart/services/cart.facade';
 
+import { ProductReviews } from '@features/reviews/components/product-reviews/product-reviews';
+
 @Component({
   selector: 'app-product-details',
 
-  imports: [RouterLink, MatIconModule, CurrencyPipe],
+  imports: [RouterLink, MatIconModule, CurrencyPipe, ProductReviews],
 
   templateUrl: './product-details.html',
 

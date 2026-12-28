@@ -1,0 +1,390 @@
+<section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+  <!-- Section Header -->
+  <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-6">
+    <div class="flex items-center gap-3">
+      <div
+        class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100 text-amber-600"
+      >
+        <mat-icon>star</mat-icon>
+      </div>
+
+      <h2 class="text-xl font-bold text-indigo-950">Ratings & Reviews</h2>
+    </div>
+
+    <!-- Write Review -->
+    @if (!isLoadingEligibility() && !eligibilityError() && canReview() && !myReview()) {
+      <button
+        type="button"
+        (click)="openReviewDialog()"
+        [disabled]="isDialogOpen() || isDeletingReview()"
+        class="flex items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-5 py-3 text-sm font-semibold text-violet-700 transition hover:bg-violet-100 disabled:opacity-50"
+      >
+        <mat-icon>rate_review</mat-icon>
+
+        Write a Review
+      </button>
+    }
+  </div>
+
+  <!-- Ratings Content -->
+  <div class="p-6">
+    <!-- Initial Loading State -->
+    @if (isLoadingReviews() && !summary()) {
+      <div class="grid animate-pulse gap-8 md:grid-cols-2" role="status">
+        <span class="sr-only"> Loading ratings </span>
+
+        <div class="h-44 rounded-xl bg-slate-100"></div>
+
+        <div class="space-y-4">
+          @for (star of stars; track star) {
+            <div class="h-5 rounded bg-slate-100"></div>
+          }
+        </div>
+      </div>
+    } @else if (summary(); as ratingSummary) {
+      <!-- Rating Summary -->
+      @if (ratingSummary.totalRatings > 0) {
+        <div class="grid items-center gap-8 md:grid-cols-[220px_1fr]">
+          <!-- Average Rating -->
+          <div class="flex flex-col items-center justify-center rounded-2xl bg-slate-50 p-6">
+            <div class="flex items-center gap-2">
+              <span class="text-5xl font-bold text-indigo-950">
+                {{ ratingSummary.averageRating | number: '1.1-1' }}
+              </span>
+
+              <mat-icon class="average-rating-icon text-amber-400"> star </mat-icon>
+            </div>
+
+            <!-- Average Rating Stars -->
+            <div
+              class="mt-3 flex items-center gap-1 text-amber-400"
+              [attr.aria-label]="ratingSummary.averageRating + ' out of 5 stars'"
+            >
+              @for (star of stars; track star) {
+                <mat-icon>
+                  {{ getStarIcon(ratingSummary.averageRating, star) }}
+                </mat-icon>
+              }
+            </div>
+
+            <p class="mt-3 text-sm text-slate-500">
+              {{ ratingSummary.totalRatings }}
+              {{ ratingSummary.totalRatings === 1 ? 'rating' : 'ratings' }}
+            </p>
+          </div>
+
+          <!-- Rating Distribution -->
+          <div class="space-y-4">
+            @for (item of ratingSummary.ratingDistribution; track item.rating) {
+              <div class="flex items-center gap-3">
+                <!-- Star Label -->
+                <div
+                  class="flex w-12 shrink-0 items-center gap-1 text-sm font-semibold text-slate-700"
+                >
+                  {{ item.rating }}
+
+                  <mat-icon class="distribution-star text-amber-400"> star </mat-icon>
+                </div>
+
+                <!-- Rating Progress Bar -->
+                <div
+                  class="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-100"
+                  role="progressbar"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  [attr.aria-valuenow]="item.percentage"
+                  [attr.aria-label]="item.rating + ' star ratings'"
+                >
+                  <div
+                    [style.width.%]="item.percentage"
+                    class="h-full rounded-full bg-amber-400 transition-all"
+                  ></div>
+                </div>
+
+                <!-- Rating Count -->
+                <span class="w-10 shrink-0 text-right text-sm font-medium text-slate-500">
+                  {{ item.count }}
+                </span>
+              </div>
+            }
+          </div>
+        </div>
+      } @else {
+        <!-- No Ratings Yet -->
+        <div class="flex flex-col items-center rounded-xl bg-slate-50 p-8 text-center">
+          <div class="rounded-full bg-amber-100 p-4">
+            <mat-icon class="text-amber-600"> star_border </mat-icon>
+          </div>
+
+          <h3 class="mt-4 text-lg font-bold text-indigo-950">No ratings yet</h3>
+
+          <p class="mt-2 text-sm text-slate-500">This product has not received any ratings.</p>
+        </div>
+      }
+    }
+
+    <!-- Review Eligibility Loading -->
+    @if (isLoadingEligibility()) {
+      <p class="mt-5 text-xs text-slate-500" role="status">Checking your review eligibility...</p>
+    } @else if (eligibilityError(); as message) {
+      <div
+        class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4"
+      >
+        <p class="text-sm text-amber-700">
+          {{ message }}
+        </p>
+
+        <button
+          type="button"
+          (click)="loadMyReview()"
+          class="text-sm font-semibold text-violet-600"
+        >
+          Retry
+        </button>
+      </div>
+    } @else if (!canReview() && !myReview()) {
+      <div class="mt-5 flex items-start gap-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+        <mat-icon class="shrink-0"> info_outline </mat-icon>
+
+        <span> Only customers who have received this product can submit a review. </span>
+      </div>
+    }
+
+    <!-- Current User Review -->
+    @if (myReview() && !isLoadingEligibility() && !eligibilityError()) {
+      @if (myReview(); as review) {
+        <div class="mt-6 rounded-2xl border border-violet-200 bg-violet-50/50 p-5">
+          <!-- My Review Header -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <mat-icon class="text-violet-600"> rate_review </mat-icon>
+
+              <h3 class="font-bold text-indigo-950">Your Review</h3>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <!-- Edit Review -->
+              @if (canReview()) {
+                <button
+                  type="button"
+                  (click)="openReviewDialog()"
+                  [disabled]="isDeletingReview() || isDialogOpen()"
+                  class="flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold text-violet-600 hover:bg-violet-100 disabled:opacity-50"
+                >
+                  <mat-icon>edit</mat-icon>
+                  Edit
+                </button>
+              }
+
+              <!-- Delete Review -->
+              <button
+                type="button"
+                (click)="confirmDeleteReview()"
+                [disabled]="isDeletingReview() || isDialogOpen()"
+                class="flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+              >
+                @if (isDeletingReview()) {
+                  <mat-icon class="animate-spin"> sync </mat-icon>
+                } @else {
+                  <mat-icon>delete_outline</mat-icon>
+                }
+
+                Delete
+              </button>
+            </div>
+          </div>
+
+          <!-- Current User Rating -->
+          <div
+            class="mt-4 flex items-center gap-1 text-amber-400"
+            [attr.aria-label]="review.rating + ' out of 5 stars'"
+          >
+            @for (star of stars; track star) {
+              <mat-icon>
+                {{ getStarIcon(review.rating, star) }}
+              </mat-icon>
+            }
+          </div>
+
+          <!-- Current User Comment -->
+          @if (review.comment) {
+            <p
+              class="mt-3 whitespace-pre-line wrap-break-word text-sm leading-relaxed text-slate-700"
+            >
+              {{ review.comment }}
+            </p>
+          }
+
+          <p class="mt-3 text-xs text-slate-500">
+            {{ review.createdAt | date: 'mediumDate' }}
+          </p>
+        </div>
+      }
+    }
+
+    <!-- Review Mutation Error -->
+    @if (mutationError(); as message) {
+      <div class="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700" role="alert">
+        {{ message }}
+      </div>
+    }
+
+    <!-- All Reviews Section -->
+    <div class="mt-8 border-t border-slate-100 pt-6">
+      <div class="mb-5 flex items-center justify-between gap-3">
+        <h3 class="text-lg font-bold text-indigo-950">Customer Reviews</h3>
+
+        <span class="text-sm text-slate-500">
+          {{ totalReviews() }}
+          {{ totalReviews() === 1 ? 'review' : 'reviews' }}
+        </span>
+      </div>
+
+      <!-- Reviews Loading -->
+      @if (isLoadingReviews()) {
+        <div class="flex items-center justify-center gap-3 p-10">
+          <mat-icon class="animate-spin text-violet-600"> sync </mat-icon>
+
+          <p class="text-sm text-slate-500">Loading reviews...</p>
+        </div>
+      } @else if (reviewLoadError(); as message) {
+        <!-- Reviews Error -->
+        <div class="rounded-xl bg-red-50 p-5">
+          <p class="text-sm text-red-600" role="alert">
+            {{ message }}
+          </p>
+
+          <button type="button" (click)="loadReviews()" class="mt-3 font-semibold text-violet-600">
+            Retry
+          </button>
+        </div>
+      } @else if (!reviews().length) {
+        <!-- Empty Reviews -->
+        <div class="py-8 text-center text-sm text-slate-500">No customer reviews yet.</div>
+      } @else {
+        <!-- Customer Review List -->
+        <div class="divide-y divide-slate-100">
+          @for (review of reviews(); track review.reviewId) {
+            <article class="py-5">
+              <!-- Reviewer Details -->
+              <div class="flex flex-wrap items-start justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <!-- Reviewer Avatar -->
+                  <div
+                    class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-100 font-bold uppercase text-violet-700"
+                  >
+                    {{ review.reviewerName.charAt(0) }}
+                  </div>
+
+                  <div>
+                    <p class="font-semibold text-slate-800">
+                      {{ review.reviewerName }}
+                    </p>
+
+                    @if (review.verifiedPurchase) {
+                      <div
+                        class="mt-1 flex items-center gap-1 text-xs font-medium text-emerald-600"
+                      >
+                        <mat-icon class="verified-icon"> verified </mat-icon>
+
+                        Verified Purchase
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                <!-- Review Date -->
+                <span class="text-xs text-slate-500">
+                  {{ review.createdAt | date: 'mediumDate' }}
+                </span>
+              </div>
+
+              <!-- Rating -->
+              <div
+                class="mt-4 flex items-center gap-1 text-amber-400"
+                [attr.aria-label]="review.rating + ' out of 5 stars'"
+              >
+                @for (star of stars; track star) {
+                  <mat-icon class="review-star">
+                    {{ getStarIcon(review.rating, star) }}
+                  </mat-icon>
+                }
+              </div>
+
+              <!-- Review Comment -->
+              @if (review.comment) {
+                <p
+                  class="mt-3 whitespace-pre-line wrap-break-word text-sm leading-relaxed text-slate-700"
+                >
+                  {{ review.comment }}
+                </p>
+              }
+
+              <!-- Edited Review -->
+              @if (review.updatedAt !== review.createdAt) {
+                <p class="mt-3 text-xs text-slate-400">Edited</p>
+              }
+            </article>
+          }
+        </div>
+      }
+
+      <!-- Pagination -->
+      @if (totalReviews() > pageSize() || pageIndex() > 0) {
+        <div class="mt-5 overflow-hidden rounded-xl border border-slate-100">
+          <mat-paginator
+            [length]="totalReviews()"
+            [pageIndex]="pageIndex()"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            [disabled]="isLoadingReviews() || isDeletingReview()"
+            (page)="onPageChange($event)"
+            showFirstLastButtons
+            aria-label="Customer review pagination"
+          />
+        </div>
+      }
+    </div>
+  </div>
+</section>
+
+<!-- Delete Review Confirmation Dialog -->
+<ng-template #deleteReviewDialog>
+  <h2 mat-dialog-title>
+    <div class="flex items-center gap-3">
+      <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-red-100 text-red-600">
+        <mat-icon>delete_outline</mat-icon>
+      </div>
+
+      <span class="text-xl font-bold text-indigo-950"> Delete Review? </span>
+    </div>
+  </h2>
+
+  <mat-dialog-content>
+    <p class="text-sm leading-relaxed text-slate-600">
+      Are you sure you want to delete your review for
+      <strong class="text-slate-800">
+        {{ productTitle() }} </strong>? Your rating and review will be removed.
+    </p>
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <div class="flex w-full justify-end gap-3 px-3 pb-3">
+      <button
+        type="button"
+        [mat-dialog-close]="false"
+        class="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+      >
+        Cancel
+      </button>
+
+      <button
+        type="button"
+        [mat-dialog-close]="true"
+        class="rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700"
+      >
+        Delete Review
+      </button>
+    </div>
+  </mat-dialog-actions>
+</ng-template>

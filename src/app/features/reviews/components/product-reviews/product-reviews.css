@@ -1,0 +1,21 @@
+.average-rating-icon {
+  width: 36px;
+  height: 36px;
+  font-size: 36px;
+  line-height: 36px;
+}
+
+.distribution-star,
+.verified-icon {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  line-height: 16px;
+}
+
+.review-star {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  line-height: 20px;
+}

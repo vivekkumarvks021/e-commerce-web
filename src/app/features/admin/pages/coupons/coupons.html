@@ -1,0 +1,474 @@
+<section class="space-y-6">
+  <!-- Page Header -->
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-3xl font-bold tracking-tight text-indigo-950">Coupon Management</h1>
+
+      <p class="mt-2 text-sm text-slate-500">
+        Create and manage promotional discounts for your store.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      (click)="createCoupon()"
+      class="flex items-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-5 py-3 font-semibold text-white shadow-md transition hover:opacity-90"
+    >
+      <mat-icon>add</mat-icon>
+
+      Create Coupon
+    </button>
+  </div>
+
+  <!-- Coupon Summary Cards -->
+  <div
+    class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
+    [attr.aria-busy]="isLoadingSummary()"
+  >
+    @for (card of summaryCards(); track card.label) {
+      <article
+        class="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm"
+      >
+        <!-- Card Icon -->
+        <div
+          [class]="card.iconClass"
+          class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl"
+        >
+          <mat-icon>{{ card.icon }}</mat-icon>
+        </div>
+
+        <!-- Card Information -->
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-medium text-slate-500">
+            {{ card.label }}
+          </p>
+
+          <div class="mt-2 min-h-9">
+            @if (isLoadingSummary() && card.value === null) {
+              <div
+                class="h-8 w-20 animate-pulse rounded-lg bg-slate-100"
+                role="status"
+                aria-label="Loading coupon summary"
+              ></div>
+            } @else {
+              <p class="text-3xl font-bold tabular-nums text-indigo-950">
+                {{ card.value === null ? '—' : (card.value | number: '1.0-0') }}
+              </p>
+            }
+          </div>
+        </div>
+      </article>
+    }
+  </div>
+
+  <!-- Summary Error -->
+  @if (summaryError()) {
+    <div
+      role="alert"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-100 bg-amber-50 p-4"
+    >
+      <div class="flex items-center gap-2 text-sm text-amber-800">
+        <mat-icon>warning_amber</mat-icon>
+
+        <span>
+          {{ summaryError() }}
+
+          @if (summary()) {
+            Displaying last available summary.
+          }
+        </span>
+      </div>
+
+      <button
+        type="button"
+        (click)="loadSummary()"
+        [disabled]="isLoadingSummary()"
+        class="text-sm font-semibold text-amber-800 underline disabled:opacity-50"
+      >
+        Retry
+      </button>
+    </div>
+  }
+
+  <!-- Coupon Catalogue -->
+  <div class="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+    <!-- Table Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 p-5">
+      <div>
+        <h2 class="text-lg font-bold text-indigo-950">Coupons</h2>
+
+        <p class="mt-1 text-sm text-slate-500">{{ total() }} matching coupons</p>
+      </div>
+
+      <button
+        type="button"
+        (click)="refresh()"
+        [disabled]="isLoading() || isLoadingSummary()"
+        class="flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+      >
+        <mat-icon>refresh</mat-icon>
+
+        Refresh
+      </button>
+    </div>
+
+    <!-- Search And Filters -->
+    <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 pb-5">
+      <div
+        class="flex min-w-48 flex-1 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3"
+      >
+        <mat-icon class="text-slate-400">search</mat-icon>
+
+        <input
+          type="search"
+          aria-label="Search coupons"
+          placeholder="Search coupon code..."
+          [formControl]="searchControl"
+          maxlength="100"
+          class="min-w-0 flex-1 bg-transparent text-sm outline-none"
+        />
+      </div>
+
+      <select
+        #statusSelect
+        [value]="statusFilter()"
+        (change)="onStatusChange(statusSelect.value)"
+        aria-label="Filter coupons by status"
+        class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 outline-none"
+      >
+        @for (status of statusOptions; track status.value) {
+          <option [value]="status.value">
+            {{ status.label }}
+          </option>
+        }
+      </select>
+
+      <button
+        type="button"
+        (click)="resetFilters()"
+        class="flex items-center gap-2 rounded-lg px-3 py-3 text-sm font-semibold text-violet-600 hover:bg-violet-50"
+      >
+        <mat-icon>filter_alt_off</mat-icon>
+
+        Reset
+      </button>
+    </div>
+
+    <!-- Loading State -->
+    @if (isLoading()) {
+      <div class="space-y-4 p-6" role="status">
+        <span class="sr-only">Loading coupons</span>
+
+        @for (item of [1, 2, 3, 4, 5]; track item) {
+          <div class="flex animate-pulse items-center gap-5 border-b border-slate-50 pb-4">
+            <div class="h-8 w-8 rounded-lg bg-slate-100"></div>
+
+            <div class="h-10 flex-1 rounded-lg bg-slate-100"></div>
+
+            <div class="h-8 w-24 rounded-lg bg-slate-100"></div>
+          </div>
+        }
+      </div>
+    } @else if (error()) {
+      <!-- Error State -->
+      <div class="p-12 text-center">
+        <mat-icon class="text-red-400">error_outline</mat-icon>
+
+        <p class="mt-3 text-sm font-medium text-red-600">
+          {{ error() }}
+        </p>
+
+        <button
+          type="button"
+          (click)="loadCoupons()"
+          class="mt-4 rounded-lg bg-violet-50 px-5 py-2 font-semibold text-violet-700"
+        >
+          Try Again
+        </button>
+      </div>
+    } @else if (!coupons().length) {
+      <!-- Empty State -->
+      <div class="flex flex-col items-center p-12 text-center">
+        <div
+          class="flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-50 text-violet-500"
+        >
+          <mat-icon>confirmation_number</mat-icon>
+        </div>
+
+        <h3 class="mt-4 text-lg font-semibold text-indigo-950">No coupons found</h3>
+
+        <p class="mt-2 text-sm text-slate-500">
+          {{
+            search() || statusFilter() !== 'all'
+              ? 'Try changing your search or filters.'
+              : 'Create your first coupon to get started.'
+          }}
+        </p>
+
+        @if (search() || statusFilter() !== 'all') {
+          <button type="button" (click)="resetFilters()" class="mt-4 font-semibold text-violet-600">
+            Clear Filters
+          </button>
+        } @else {
+          <button
+            type="button"
+            (click)="createCoupon()"
+            class="mt-5 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white"
+          >
+            Create Coupon
+          </button>
+        }
+      </div>
+    } @else {
+      <!-- Coupon Table -->
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-220 text-left">
+          <thead class="bg-slate-50 text-sm text-slate-600">
+            <tr>
+              <th class="px-5 py-4 font-semibold">S.No.</th>
+
+              <th class="px-5 py-4 font-semibold">Coupon</th>
+
+              <th class="px-5 py-4 font-semibold">Discount</th>
+
+              <th class="px-5 py-4 font-semibold">Usage</th>
+
+              <th class="px-5 py-4 font-semibold">Validity</th>
+
+              <th class="px-5 py-4 font-semibold">Status</th>
+
+              <th class="px-5 py-4 text-center font-semibold">Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (coupon of coupons(); track coupon.couponId; let index = $index) {
+              <tr class="border-b border-slate-100 transition-colors hover:bg-violet-50/30">
+                <!-- Serial Number -->
+                <td class="px-5 py-5 text-sm font-medium text-slate-500">
+                  {{ pageIndex() * pageSize() + index + 1 }}
+                </td>
+
+                <!-- Coupon Information -->
+                <td class="px-5 py-5">
+                  <div class="flex items-center gap-3">
+                    <div
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600"
+                    >
+                      <mat-icon>confirmation_number</mat-icon>
+                    </div>
+
+                    <div>
+                      <p class="font-bold tracking-wide text-violet-700">
+                        {{ coupon.code }}
+                      </p>
+
+                      @if (coupon.description) {
+                        <p
+                          [title]="coupon.description"
+                          class="mt-1 max-w-44 truncate text-xs text-slate-500"
+                        >
+                          {{ coupon.description }}
+                        </p>
+                      }
+                    </div>
+                  </div>
+                </td>
+
+                <!-- Discount -->
+                <td class="px-5 py-5">
+                  <p class="whitespace-nowrap font-semibold text-slate-800">
+                    @if (coupon.discountType === 'PERCENTAGE') {
+                      {{ coupon.discountValue }}% OFF
+                    } @else {
+                      {{ coupon.discountValue / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+                      OFF
+                    }
+                  </p>
+
+                  <p class="mt-1 whitespace-nowrap text-xs text-slate-500">
+                    Min.
+                    {{ coupon.minOrderAmountInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+                  </p>
+
+                  @if (coupon.maxDiscountInPaise !== null) {
+                    <p class="mt-1 whitespace-nowrap text-xs text-slate-500">
+                      Max.
+                      {{ coupon.maxDiscountInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+                    </p>
+                  }
+                </td>
+
+                <!-- Usage -->
+                <td class="px-5 py-5">
+                  <div class="min-w-24">
+                    <p class="text-sm font-semibold tabular-nums text-slate-700">
+                      {{ coupon.usedCount }}
+
+                      <span class="font-normal text-slate-400">
+                        / {{ coupon.usageLimit ?? '∞' }}
+                      </span>
+                    </p>
+
+                    @if (coupon.usageLimit !== null) {
+                      <div
+                        class="mt-2 h-1.5 overflow-hidden rounded-full bg-violet-100"
+                        role="progressbar"
+                        aria-label="Coupon usage"
+                        [attr.aria-valuenow]="getUsagePercentage(coupon)"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                      >
+                        <div
+                          class="h-full rounded-full transition-all"
+                          [class.bg-violet-500]="coupon.status !== 'EXHAUSTED'"
+                          [class.bg-amber-500]="coupon.status === 'EXHAUSTED'"
+                          [style.width.%]="getUsagePercentage(coupon)"
+                        ></div>
+                      </div>
+                    } @else {
+                      <p class="mt-1 text-xs text-slate-400">Unlimited</p>
+                    }
+
+                    <p class="mt-2 text-xs text-slate-500">
+                      {{ coupon.perUserUsageLimit }} per customer
+                    </p>
+                  </div>
+                </td>
+
+                <!-- Validity -->
+                <td class="px-5 py-5">
+                  <p class="whitespace-nowrap text-sm font-medium text-slate-700">
+                    {{ coupon.startsAt | date: 'dd MMM yyyy' : '+0530' }}
+                  </p>
+
+                  <p class="mt-1 whitespace-nowrap text-xs text-slate-500">
+                    to
+                    {{ coupon.expiresAt | date: 'dd MMM yyyy' : '+0530' }}
+                  </p>
+                </td>
+
+                <!-- Status -->
+                <td class="px-5 py-5">
+                  <span
+                    [class]="getStatusClass(coupon.status)"
+                    class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold"
+                  >
+                    <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+
+                    {{ formatStatus(coupon.status) }}
+                  </span>
+                </td>
+
+                <!-- Actions -->
+                <td class="px-5 py-5">
+                  <div class="flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      title="Edit coupon"
+                      [attr.aria-label]="'Edit ' + coupon.code"
+                      (click)="editCoupon(coupon)"
+                      [disabled]="!!updatingId()"
+                      class="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-50 text-violet-600 hover:bg-violet-100 disabled:opacity-50"
+                    >
+                      <mat-icon>edit</mat-icon>
+                    </button>
+
+                    <!-- Status Toggle -->
+                    <button
+                      type="button"
+                      role="switch"
+                      [attr.aria-checked]="coupon.isActive"
+                      [attr.aria-label]="'Enable ' + coupon.code"
+                      [title]="coupon.isActive ? 'Deactivate coupon' : 'Activate coupon'"
+                      [disabled]="!!updatingId()"
+                      (click)="confirmStatusChange(coupon, statusDialog)"
+                      [class.bg-violet-600]="coupon.isActive"
+                      [class.bg-slate-300]="!coupon.isActive"
+                      class="relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50"
+                    >
+                      <span
+                        [class.translate-x-5]="coupon.isActive"
+                        class="absolute left-1 top-1 h-4 w-4 rounded-full bg-white shadow-sm transition-transform"
+                      ></span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <mat-paginator
+        [length]="total()"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[5, 10, 25, 50]"
+        [showFirstLastButtons]="true"
+        (page)="onPageChange($event)"
+        aria-label="Coupon pagination"
+      />
+    }
+  </div>
+</section>
+
+<!-- Activation / Deactivation Confirmation Dialog -->
+<ng-template #statusDialog let-coupon>
+  <div class="p-6">
+    <div
+      [class.bg-red-50]="coupon.isActive"
+      [class.text-red-600]="coupon.isActive"
+      [class.bg-emerald-50]="!coupon.isActive"
+      [class.text-emerald-600]="!coupon.isActive"
+      class="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl"
+    >
+      <mat-icon>
+        {{ coupon.isActive ? 'block' : 'check_circle' }}
+      </mat-icon>
+    </div>
+
+    <h2 class="text-xl font-bold text-indigo-950">
+      {{ coupon.isActive ? 'Deactivate Coupon?' : 'Activate Coupon?' }}
+    </h2>
+
+    <p class="mt-3 text-sm leading-relaxed text-slate-500">
+      @if (coupon.isActive) {
+        Customers will no longer be able to redeem
+      } @else {
+        Enable
+      }
+
+      <span class="font-bold text-slate-800">
+        {{ coupon.code }}
+      </span>
+
+      @if (coupon.isActive) {
+        for new orders. Existing orders will not be affected.
+      } @else {
+        for eligible orders, subject to its validity and usage restrictions.
+      }
+    </p>
+
+    <div class="mt-7 flex justify-end gap-3">
+      <button
+        type="button"
+        mat-dialog-close
+        class="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600"
+      >
+        Cancel
+      </button>
+
+      <button
+        type="button"
+        [mat-dialog-close]="true"
+        [class.bg-red-600]="coupon.isActive"
+        [class.bg-violet-600]="!coupon.isActive"
+        class="rounded-xl px-5 py-3 text-sm font-semibold text-white"
+      >
+        {{ coupon.isActive ? 'Deactivate' : 'Activate' }}
+      </button>
+    </div>
+  </div>
+</ng-template>

@@ -65,12 +65,28 @@
 
       <!-- User Dropdown -->
       <mat-menu #userMenu="matMenu">
+        <!-- My Profile -->
+        <a mat-menu-item routerLink="/account/profile">
+          <mat-icon>person_outline</mat-icon>
+
+          <span>My Profile</span>
+        </a>
+
+        <!-- My Orders -->
         <a mat-menu-item routerLink="/orders">
           <mat-icon>receipt_long</mat-icon>
 
           <span>My Orders</span>
         </a>
 
+        <!-- Change Password -->
+        <a mat-menu-item routerLink="/account/change-password">
+          <mat-icon>lock_outline</mat-icon>
+
+          <span>Change Password</span>
+        </a>
+
+        <!-- Logout -->
         <button mat-menu-item (click)="logout()">
           <mat-icon>logout</mat-icon>
 
@@ -82,7 +98,8 @@
 
   <!-- Navigation -->
   <nav class="border-t border-white/10">
-    <div class="mx-auto flex max-w-7xl items-center gap-3 px-6 py-3">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-6 py-3">
+      <!-- Home -->
       <a
         routerLink="/"
         routerLinkActive="active"
@@ -92,9 +109,23 @@
         Home
       </a>
 
+      <!-- Products -->
       <a routerLink="/products" routerLinkActive="active" class="nav-link text-sm"> Products </a>
 
+      <!-- Cart -->
       <a routerLink="/cart" routerLinkActive="active" class="nav-link text-sm"> Cart </a>
+
+      <!-- Admin Dashboard Navigation -->
+      @if (isAdmin()) {
+        <a
+          routerLink="/admin/dashboard"
+          class="ml-auto inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-sm font-semibold text-indigo-950 transition-colors hover:bg-amber-300"
+        >
+          <mat-icon>dashboard</mat-icon>
+
+          Back to Admin
+        </a>
+      }
     </div>
   </nav>
 </header>

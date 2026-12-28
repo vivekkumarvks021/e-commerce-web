@@ -1,0 +1,76 @@
+<section class="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+  <!-- Page Heading -->
+  <div class="mb-8">
+    <h1 class="text-3xl font-bold text-indigo-950">My Account</h1>
+
+    <p class="mt-2 text-sm text-slate-500">
+      Manage your personal information and account settings.
+    </p>
+  </div>
+
+  <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+    <!-- Account Sidebar -->
+    <aside class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <!-- Customer Information -->
+      <div
+        class="flex flex-col items-center border-b border-slate-100 bg-linear-to-br from-indigo-50 to-violet-50 px-5 py-8 text-center"
+      >
+        <!-- Avatar -->
+        <div
+          class="flex h-20 w-20 items-center justify-center rounded-full bg-linear-to-br from-indigo-600 to-violet-600 text-2xl font-bold text-white shadow-md"
+        >
+          {{ initials() }}
+        </div>
+
+        <!-- Name -->
+        <h2 class="mt-4 break-all text-lg font-bold text-indigo-950">
+          {{ currentUser()?.name || 'My Account' }}
+        </h2>
+
+        <!-- Email -->
+        <p class="mt-1 break-all text-sm text-slate-500">
+          {{ currentUser()?.email }}
+        </p>
+      </div>
+
+      <!-- Account Navigation -->
+      <nav class="space-y-2 p-4" aria-label="Account navigation">
+        @for (item of navigationItems; track item.route) {
+          <a
+            [routerLink]="item.route"
+            routerLinkActive="account-nav-active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            class="account-nav-link flex items-center gap-3 rounded-xl px-4 py-3.5 text-sm font-medium text-slate-600 transition-colors hover:bg-violet-50 hover:text-violet-700"
+          >
+            <mat-icon>
+              {{ item.icon }}
+            </mat-icon>
+
+            <span class="flex-1">
+              {{ item.label }}
+            </span>
+
+            <mat-icon class="scale-75"> chevron_right </mat-icon>
+          </a>
+        }
+      </nav>
+
+      <!-- Continue Shopping -->
+      <div class="border-t border-slate-100 p-4">
+        <a
+          routerLink="/products"
+          class="flex items-center justify-center gap-2 rounded-xl border border-violet-200 px-4 py-3 text-sm font-semibold text-violet-700 transition-colors hover:bg-violet-50"
+        >
+          <mat-icon>shopping_bag</mat-icon>
+
+          Continue Shopping
+        </a>
+      </div>
+    </aside>
+
+    <!-- Account Page Content -->
+    <main class="min-w-0">
+      <router-outlet />
+    </main>
+  </div>
+</section>

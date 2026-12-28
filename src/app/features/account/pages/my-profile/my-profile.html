@@ -1,0 +1,110 @@
+<section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+  <!-- Header -->
+  <div class="flex items-center gap-4 border-b border-slate-100 p-6">
+    <div
+      class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600"
+    >
+      <mat-icon>person_outline</mat-icon>
+    </div>
+
+    <div>
+      <h2 class="text-xl font-bold text-indigo-950">Personal Information</h2>
+
+      <p class="mt-1 text-sm text-slate-500">View and update your personal details.</p>
+    </div>
+  </div>
+
+  @if (currentUser(); as user) {
+    <form [formGroup]="profileForm" (ngSubmit)="onSubmit()" class="p-6">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <!-- Full Name -->
+        <mat-form-field appearance="outline" class="w-full">
+          <mat-label>Full Name</mat-label>
+
+          <input
+            matInput
+            formControlName="name"
+            autocomplete="name"
+            placeholder="Enter your full name"
+          />
+
+          <mat-error> Enter a valid name of 3–100 characters. </mat-error>
+        </mat-form-field>
+
+        <!-- Mobile Number -->
+        <mat-form-field appearance="outline" class="w-full">
+          <mat-label>Mobile Number</mat-label>
+
+          <input
+            matInput
+            formControlName="mobile"
+            autocomplete="tel-national"
+            inputmode="numeric"
+            maxlength="10"
+            placeholder="Enter your mobile number"
+          />
+
+          <mat-error> Enter a valid 10-digit mobile number. </mat-error>
+        </mat-form-field>
+      </div>
+
+      <!-- Read Only Email -->
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>Email Address</mat-label>
+
+        <input matInput type="email" [value]="user.email" readonly />
+
+        <mat-icon matSuffix> lock_outline </mat-icon>
+      </mat-form-field>
+
+      <!-- Email Information -->
+      <div class="flex items-start gap-3 rounded-xl bg-slate-50 p-4">
+        <mat-icon class="shrink-0 text-slate-400"> info_outline </mat-icon>
+
+        <p class="text-sm leading-relaxed text-slate-500">
+          Your email address is associated with your login and cannot be changed from this page.
+        </p>
+      </div>
+
+      <!-- API Error -->
+      @if (submitError()) {
+        <div
+          role="alert"
+          class="mt-5 rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700"
+        >
+          {{ submitError() }}
+        </div>
+      }
+
+      <!-- Form Actions -->
+      <div class="mt-6 flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-6">
+        <button
+          type="button"
+          (click)="resetForm()"
+          [disabled]="isSubmitting() || !hasChanges()"
+          class="rounded-xl border border-slate-200 px-6 py-3 font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Reset
+        </button>
+
+        <button
+          type="submit"
+          [disabled]="isSubmitting() || profileForm.invalid || !hasChanges()"
+          class="flex items-center justify-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-6 py-3 font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          @if (isSubmitting()) {
+            <mat-icon class="animate-spin">sync</mat-icon>
+
+            Saving Changes...
+          } @else {
+            <mat-icon>save</mat-icon>
+
+            Save Changes
+          }
+        </button>
+      </div>
+    </form>
+  } @else {
+    <div class="p-10 text-center text-slate-500">Profile information is unavailable.</div>
+  }
+</section>

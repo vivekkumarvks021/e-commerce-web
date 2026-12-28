@@ -1,10 +1,13 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+
 import { HttpClient } from '@angular/common/http';
 
 import { Observable, tap, map, switchMap, catchError, throwError, of, timeout } from 'rxjs';
 
 import { environment } from '@env/environment';
+
 import { TokenService } from '@core/services/token.service';
+
 import { CartFacade } from '@features/cart/services/cart.facade';
 
 import {
@@ -21,7 +24,9 @@ import {
 })
 export class AuthService {
   private readonly http = inject(HttpClient);
+
   private readonly tokenService = inject(TokenService);
+
   private readonly cartFacade = inject(CartFacade);
 
   private readonly apiUrl = environment.apiUrl;
@@ -49,6 +54,7 @@ export class AuthService {
         }
 
         this.tokenService.setToken(response.token);
+
         this.token.set(response.token);
 
         return this.fetchCurrentUser().pipe(
@@ -100,6 +106,27 @@ export class AuthService {
     );
   }
 
+  // Synchronize Updated Profile
+  updateCurrentUserProfile(updatedUser: CurrentUser): boolean {
+    const currentUser = this.user();
+
+    // Prevent Updating An Invalid Or Different Session
+    if (!this.isAuthenticated() || !currentUser || currentUser.userId !== updatedUser.userId) {
+      return false;
+    }
+
+    // Update Only Editable Profile Fields
+    this.user.set({
+      ...currentUser,
+
+      name: updatedUser.name,
+
+      mobile: updatedUser.mobile,
+    });
+
+    return true;
+  }
+
   // Restore Session
   restoreSession(): Observable<void> {
     const token = this.getValidToken();
@@ -144,6 +171,7 @@ export class AuthService {
     this.tokenService.removeToken();
 
     this.token.set(null);
+
     this.user.set(null);
 
     this.cartFacade.resetCart();

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import { CurrencyPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -6,7 +14,10 @@ import { RouterLink } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 
 import { Product } from '../../models/product.model';
+
 import { getProductImageUrl } from '../../utils/product-image.util';
+
+import { WishlistFacade } from '@features/wishlist/services/wishlist.facade';
 
 @Component({
   selector: 'app-product-card',
@@ -14,11 +25,14 @@ import { getProductImageUrl } from '../../utils/product-image.util';
   imports: [MatIconModule, RouterLink, CurrencyPipe],
 
   templateUrl: './product-card.html',
+
   styleUrl: './product-card.css',
 
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProductCard {
+  private readonly wishlistFacade = inject(WishlistFacade);
+
   // Inputs
   readonly product = input.required<Product>();
 
@@ -59,6 +73,27 @@ export class ProductCard {
     () => this.stockQuantity() > 0 && this.cartQuantity() >= this.stockQuantity(),
   );
 
+  // Wishlist State
+  readonly isWishlisted = computed(() =>
+    this.wishlistFacade.isWishlisted(this.product().productId),
+  );
+
+  readonly isUpdatingWishlist = computed(() =>
+    this.wishlistFacade.isUpdating(this.product().productId),
+  );
+
+  readonly canToggleWishlist = computed(
+    () =>
+      this.wishlistFacade.isReady() &&
+      !this.wishlistFacade.isLoading() &&
+      !this.isUpdatingWishlist() &&
+      (this.isActive() || this.isWishlisted()),
+  );
+
+  readonly wishlistButtonLabel = computed(() =>
+    this.isWishlisted() ? 'Remove from wishlist' : 'Add to wishlist',
+  );
+
   // Cart State
   readonly isAddedToCart = computed(() => this.cartQuantity() > 0);
 
@@ -88,7 +123,16 @@ export class ProductCard {
     this.failedImageUrl.set(this.imageUrl());
   }
 
-  // Add Product
+  // Toggle Wishlist
+  onToggleWishlist(): void {
+    if (!this.canToggleWishlist()) {
+      return;
+    }
+
+    this.wishlistFacade.toggleProduct(this.product());
+  }
+
+  // Add Product To Cart
   onAddToCart(): void {
     if (!this.canAddToCart()) {
       return;

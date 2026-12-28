@@ -10,6 +10,8 @@ import { TokenService } from '@core/services/token.service';
 
 import { CartFacade } from '@features/cart/services/cart.facade';
 
+import { WishlistFacade } from '@features/wishlist/services/wishlist.facade';
+
 import {
   LoginRequest,
   LoginResponse,
@@ -28,6 +30,8 @@ export class AuthService {
   private readonly tokenService = inject(TokenService);
 
   private readonly cartFacade = inject(CartFacade);
+
+  private readonly wishlistFacade = inject(WishlistFacade);
 
   private readonly apiUrl = environment.apiUrl;
 
@@ -99,8 +103,16 @@ export class AuthService {
 
         this.user.set(user);
 
+        // Initialize Customer State
         if (previousUserId !== user.userId) {
+          // Load Current User Cart
           this.cartFacade.loadCart();
+
+          // Reset Previous Wishlist State
+          this.wishlistFacade.resetWishlist();
+
+          // Load Current User Wishlist
+          this.wishlistFacade.loadWishlist();
         }
       }),
     );
@@ -174,6 +186,10 @@ export class AuthService {
 
     this.user.set(null);
 
+    // Reset Cart State
     this.cartFacade.resetCart();
+
+    // Reset Wishlist State
+    this.wishlistFacade.resetWishlist();
   }
 }

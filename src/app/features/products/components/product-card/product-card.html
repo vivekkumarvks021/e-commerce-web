@@ -1,29 +1,52 @@
 <article
   class="product-card flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white"
 >
-  <!-- Product Image -->
-  <a
-    [routerLink]="['/products', product().productId]"
-    queryParamsHandling="preserve"
-    class="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-violet-50"
-  >
-    @if (showImage()) {
-      <img
-        [src]="imageUrl()"
-        [alt]="product().title"
-        (error)="onImageError()"
-        loading="lazy"
-        decoding="async"
-        class="product-image h-full w-full object-contain p-4"
-      />
-    } @else {
-      <div class="flex flex-col items-center gap-2 text-slate-400">
-        <mat-icon>image_not_supported</mat-icon>
+  <!-- Product Image Section -->
+  <div class="relative">
+    <!-- Product Image Link -->
+    <a
+      [routerLink]="['/products', product().productId]"
+      queryParamsHandling="preserve"
+      class="flex aspect-[4/3] items-center justify-center overflow-hidden bg-violet-50"
+    >
+      @if (showImage()) {
+        <img
+          [src]="imageUrl()"
+          [alt]="product().title"
+          (error)="onImageError()"
+          loading="lazy"
+          decoding="async"
+          class="product-image h-full w-full object-contain p-4"
+        />
+      } @else {
+        <div class="flex flex-col items-center gap-2 text-slate-400">
+          <mat-icon> image_not_supported </mat-icon>
 
-        <span class="text-xs"> Image unavailable </span>
-      </div>
-    }
-  </a>
+          <span class="text-xs"> Image unavailable </span>
+        </div>
+      }
+    </a>
+
+    <!-- Wishlist Button -->
+    <button
+      type="button"
+      (click)="onToggleWishlist()"
+      [disabled]="!canToggleWishlist()"
+      [title]="wishlistButtonLabel()"
+      [attr.aria-label]="wishlistButtonLabel() + ': ' + product().title"
+      [attr.aria-pressed]="isWishlisted()"
+      [attr.aria-busy]="isUpdatingWishlist()"
+      [class.text-rose-600]="isWishlisted()"
+      [class.bg-rose-50]="isWishlisted()"
+      [class.text-slate-500]="!isWishlisted()"
+      [class.bg-white]="!isWishlisted()"
+      class="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-slate-100 shadow-sm transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-rose-500 disabled:cursor-not-allowed disabled:opacity-60"
+    >
+      <mat-icon>
+        {{ isWishlisted() ? 'favorite' : 'favorite_border' }}
+      </mat-icon>
+    </button>
+  </div>
 
   <!-- Product Information -->
   <div class="flex flex-1 flex-col p-4">

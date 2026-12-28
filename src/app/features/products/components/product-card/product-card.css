@@ -3,6 +3,7 @@
   height: 100%;
 }
 
+/* Product Card */
 .product-card {
   transition:
     transform 250ms ease,
@@ -16,10 +17,74 @@
   box-shadow: 0 12px 30px rgba(124, 58, 237, 0.12);
 }
 
+/* Product Image */
 .product-image {
   transition: transform 350ms ease;
 }
 
 .product-card:hover .product-image {
   transform: scale(1.06);
+}
+
+/* Discount Badge */
+.discount-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 46px;
+  min-height: 44px;
+
+  padding: 6px 8px;
+
+  border-radius: 8px;
+
+  background: linear-gradient(145deg, #7c3aed, #5b21b6);
+
+  color: #ffffff;
+
+  box-shadow: 0 3px 8px rgba(91, 33, 182, 0.2);
+
+  text-align: center;
+
+  user-select: none;
+}
+
+.discount-percentage {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.discount-label {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.5px;
+}
+
+/* Product Pricing */
+.product-pricing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+
+  min-height: 54px;
+}
+
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+  .product-card,
+  .product-image {
+    transition: none;
+  }
+
+  .product-card:hover,
+  .product-card:hover .product-image {
+    transform: none;
+  }
 }

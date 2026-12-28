@@ -28,8 +28,8 @@
   } @else {
     <form [formGroup]="productForm" (ngSubmit)="onSubmit()">
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <!-- Product Information -->
         <div class="space-y-6 lg:col-span-2">
+          <!-- Product Information -->
           <div class="rounded-2xl bg-white p-6 shadow-sm">
             <h2 class="mb-6 text-xl font-bold text-indigo-950">Product Information</h2>
 
@@ -42,43 +42,36 @@
               <mat-error> Enter a product title of at least 3 characters. </mat-error>
             </mat-form-field>
 
-            <!-- Price & Category -->
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <mat-form-field appearance="outline" class="w-full">
-                <mat-label>Price (₹)</mat-label>
+            <!-- Category -->
+            <mat-form-field appearance="outline" class="w-full">
+              <mat-label>Category</mat-label>
 
-                <input matInput inputmode="decimal" formControlName="price" />
+              <mat-select formControlName="category">
+                @if (
+                  productForm.controls.category.value &&
+                  !categoryExists(productForm.controls.category.value)
+                ) {
+                  <mat-option [value]="productForm.controls.category.value" disabled>
+                    {{ productForm.controls.category.value }}
+                    (Unregistered)
+                  </mat-option>
+                }
 
-                <mat-error> Enter a valid price. </mat-error>
-              </mat-form-field>
+                @for (category of categories(); track category.categoryId) {
+                  <mat-option [value]="category.categoryName" class="capitalize">
+                    {{ category.categoryName }}
+                  </mat-option>
+                }
+              </mat-select>
 
-              <mat-form-field appearance="outline" class="w-full">
-                <mat-label>Category</mat-label>
+              <mat-error> Category is required. </mat-error>
+            </mat-form-field>
 
-                <mat-select formControlName="category">
-                  @if (
-                    productForm.controls.category.value &&
-                    !categoryExists(productForm.controls.category.value)
-                  ) {
-                    <mat-option [value]="productForm.controls.category.value" disabled>
-                      {{ productForm.controls.category.value }}
-                      (Unregistered)
-                    </mat-option>
-                  }
-
-                  @for (category of categories(); track category.categoryId) {
-                    <mat-option [value]="category.categoryName" class="capitalize">
-                      {{ category.categoryName }}
-                    </mat-option>
-                  }
-                </mat-select>
-
-                <mat-error> Category is required. </mat-error>
-              </mat-form-field>
-
-              @if (isLoadingCategories()) {
-                <p class="text-sm text-slate-500">Loading categories...</p>
-              } @else if (categoryLoadError()) {
+            <!-- Category Loading State -->
+            @if (isLoadingCategories()) {
+              <p class="mb-4 text-sm text-slate-500">Loading categories...</p>
+            } @else if (categoryLoadError()) {
+              <div class="mb-4 rounded-lg bg-red-50 p-3">
                 <p class="text-sm text-red-600">
                   {{ categoryLoadError() }}
                 </p>
@@ -86,16 +79,19 @@
                 <button
                   type="button"
                   (click)="loadCategories()"
-                  class="text-sm font-semibold text-violet-600"
+                  class="mt-2 text-sm font-semibold text-violet-600"
                 >
                   Retry
                 </button>
-              } @else if (!categories().length) {
-                <a routerLink="/admin/categories" class="text-sm font-semibold text-violet-600">
-                  Create a category first
-                </a>
-              }
-            </div>
+              </div>
+            } @else if (!categories().length) {
+              <a
+                routerLink="/admin/categories"
+                class="mb-4 inline-block text-sm font-semibold text-violet-600"
+              >
+                Create a category first
+              </a>
+            }
 
             <!-- Description -->
             <mat-form-field appearance="outline" class="w-full">
@@ -105,6 +101,157 @@
 
               <mat-error> Description is required. </mat-error>
             </mat-form-field>
+          </div>
+
+          <!-- Pricing Information -->
+          <div class="rounded-2xl bg-white p-6 shadow-sm">
+            <!-- Pricing Header -->
+            <div class="mb-6 flex items-center gap-3">
+              <div
+                class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-700"
+              >
+                <mat-icon>sell</mat-icon>
+              </div>
+
+              <div>
+                <h2 class="text-xl font-bold text-indigo-950">Pricing</h2>
+
+                <p class="mt-1 text-sm text-slate-500">
+                  Set the MRP and selling price for this product.
+                </p>
+              </div>
+            </div>
+
+            <!-- Pricing Inputs -->
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <!-- MRP -->
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>MRP (₹)</mat-label>
+
+                <input
+                  matInput
+                  inputmode="decimal"
+                  maxlength="20"
+                  placeholder="1000"
+                  formControlName="mrp"
+                />
+
+                <mat-error> Enter a valid MRP. </mat-error>
+              </mat-form-field>
+
+              <!-- Selling Price -->
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Selling Price (₹)</mat-label>
+
+                <input
+                  matInput
+                  inputmode="decimal"
+                  maxlength="20"
+                  placeholder="800"
+                  formControlName="price"
+                />
+
+                <mat-error> Enter a valid selling price. </mat-error>
+              </mat-form-field>
+            </div>
+
+            <!-- Cross Field Validation -->
+            @if (
+              productForm.hasError('priceExceedsMrp') &&
+              (productForm.controls.price.dirty ||
+                productForm.controls.mrp.dirty ||
+                productForm.touched)
+            ) {
+              <div
+                role="alert"
+                class="mb-4 flex items-center gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-700"
+              >
+                <mat-icon class="shrink-0"> error_outline </mat-icon>
+
+                Selling price cannot be greater than MRP.
+              </div>
+            }
+
+            <!-- Live Pricing Preview -->
+            @if (pricingPreview(); as pricing) {
+              <div class="overflow-hidden rounded-xl border border-slate-200" aria-live="polite">
+                <!-- Customer Savings -->
+                <div class="grid grid-cols-2 divide-x divide-slate-200 bg-slate-50">
+                  <!-- Discount Percentage -->
+                  <div class="px-5 py-4">
+                    <p class="text-sm text-slate-500">Product Discount</p>
+
+                    <p
+                      class="mt-2 text-2xl font-bold"
+                      [class.text-emerald-600]="pricing.hasDiscount"
+                      [class.text-slate-600]="!pricing.hasDiscount"
+                    >
+                      {{ pricing.discountPercentage }}%
+                    </p>
+                  </div>
+
+                  <!-- Customer Savings -->
+                  <div class="px-5 py-4">
+                    <p class="text-sm text-slate-500">Customer Savings</p>
+
+                    <p
+                      class="mt-2 text-2xl font-bold"
+                      [class.text-emerald-600]="pricing.hasDiscount"
+                      [class.text-slate-600]="!pricing.hasDiscount"
+                    >
+                      {{ pricing.discountInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+                    </p>
+                  </div>
+                </div>
+
+                <!-- Storefront Preview -->
+                <div class="border-t border-slate-200 px-5 py-5">
+                  <p class="mb-3 text-xs font-medium text-slate-500">Storefront Price Preview</p>
+
+                  <div class="flex flex-wrap items-baseline gap-3">
+                    <!-- Selling Price -->
+                    <span class="text-3xl font-bold text-indigo-950">
+                      {{ pricing.priceInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+                    </span>
+
+                    <!-- Original MRP -->
+                    @if (pricing.hasDiscount) {
+                      <span class="text-base text-slate-400 line-through">
+                        {{ pricing.mrpInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+                      </span>
+
+                      @if (pricing.discountPercentage > 0) {
+                        <span
+                          class="rounded-lg bg-emerald-50 px-2 py-1 text-sm font-semibold text-emerald-700"
+                        >
+                          {{ pricing.discountPercentage }}% OFF
+                        </span>
+                      }
+                    }
+                  </div>
+
+                  @if (pricing.hasDiscount) {
+                    <p class="mt-3 text-sm font-medium text-emerald-600">
+                      Customers save
+                      {{ pricing.discountInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+                      on every unit.
+                    </p>
+                  } @else {
+                    <p class="mt-3 text-sm text-slate-500">No product-level discount applied.</p>
+                  }
+                </div>
+              </div>
+            } @else {
+              @if (!productForm.hasError('priceExceedsMrp')) {
+                <div
+                  class="flex items-center gap-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-500"
+                >
+                  <mat-icon class="shrink-0"> info_outline </mat-icon>
+
+                  Enter MRP and selling price to preview customer savings.
+                </div>
+              }
+            }
           </div>
 
           <!-- Inventory Information -->

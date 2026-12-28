@@ -20,12 +20,28 @@
         />
       } @else {
         <div class="flex flex-col items-center gap-2 text-slate-400">
-          <mat-icon> image_not_supported </mat-icon>
+          <mat-icon>image_not_supported</mat-icon>
 
           <span class="text-xs"> Image unavailable </span>
         </div>
       }
     </a>
+
+    <!-- Discount Badge -->
+    @if (hasDiscount()) {
+      <div
+        class="discount-badge pointer-events-none absolute left-3 top-3 z-10"
+        [attr.aria-label]="discountBadgeLabel()"
+      >
+        @if (discountPercentage() > 0) {
+          <span class="discount-percentage"> {{ discountPercentage() }}% </span>
+
+          <span class="discount-label"> OFF </span>
+        } @else {
+          <span class="discount-label"> OFFER </span>
+        }
+      </div>
+    }
 
     <!-- Wishlist Button -->
     <button
@@ -75,9 +91,28 @@
 
     <!-- Product Price And Stock -->
     <div class="mt-auto pt-5">
-      <span class="text-2xl font-bold text-brand-primary">
-        {{ product().price | currency: 'INR' : 'symbol' : '1.0-2' }}
-      </span>
+      <!-- Product Pricing -->
+      @if (pricing(); as priceDetails) {
+        <div class="product-pricing">
+          <!-- Selling Price -->
+          <span class="text-2xl font-bold leading-tight text-brand-primary">
+            {{ priceDetails.priceInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+          </span>
+
+          <!-- Original MRP -->
+          @if (priceDetails.hasDiscount) {
+            <del class="mt-1 text-sm font-medium text-slate-400">
+              <span class="sr-only">Original MRP: </span>
+
+              {{ priceDetails.mrpInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+            </del>
+          }
+        </div>
+      } @else {
+        <div class="product-pricing">
+          <span class="text-sm font-medium text-slate-400"> Price unavailable </span>
+        </div>
+      }
 
       <!-- Stock Availability -->
       <div class="mt-2 min-h-5">

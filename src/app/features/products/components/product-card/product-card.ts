@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 
 import { CurrencyPipe } from '@angular/common';
+
 import { RouterLink } from '@angular/router';
 
 import { MatIconModule } from '@angular/material/icon';
@@ -16,6 +17,8 @@ import { MatIconModule } from '@angular/material/icon';
 import { Product } from '../../models/product.model';
 
 import { getProductImageUrl } from '../../utils/product-image.util';
+
+import { getProductPricing } from '../../utils/product-pricing.util';
 
 import { WishlistFacade } from '@features/wishlist/services/wishlist.facade';
 
@@ -55,6 +58,27 @@ export class ProductCard {
   readonly showImage = computed(
     () => !!this.imageUrl() && this.failedImageUrl() !== this.imageUrl(),
   );
+
+  // Product Pricing
+  readonly pricing = computed(() => {
+    const product = this.product();
+
+    return getProductPricing(product.price, product.mrp);
+  });
+
+  readonly hasDiscount = computed(() => this.pricing()?.hasDiscount ?? false);
+
+  readonly discountPercentage = computed(() => this.pricing()?.discountPercentage ?? 0);
+
+  readonly discountBadgeLabel = computed(() => {
+    if (!this.hasDiscount()) {
+      return '';
+    }
+
+    const percentage = this.discountPercentage();
+
+    return percentage > 0 ? `${percentage}% OFF` : 'OFFER';
+  });
 
   // Inventory State
   readonly isActive = computed(() => this.product().isActive !== false);
@@ -99,7 +123,11 @@ export class ProductCard {
 
   readonly canAddToCart = computed(
     () =>
-      this.cartEnabled() && this.isActive() && !this.isOutOfStock() && !this.isStockLimitReached(),
+      this.cartEnabled() &&
+      this.isActive() &&
+      this.pricing() !== null &&
+      !this.isOutOfStock() &&
+      !this.isStockLimitReached(),
   );
 
   readonly canIncrease = computed(() => this.isAddedToCart() && this.canAddToCart());
@@ -113,6 +141,10 @@ export class ProductCard {
 
     if (this.isOutOfStock()) {
       return 'Out of Stock';
+    }
+
+    if (!this.pricing()) {
+      return 'Price Unavailable';
     }
 
     return 'Add to Cart';

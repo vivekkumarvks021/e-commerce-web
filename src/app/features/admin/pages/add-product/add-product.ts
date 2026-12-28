@@ -1,8 +1,10 @@
 import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import { CurrencyPipe } from '@angular/common';
 
 import { HttpErrorResponse } from '@angular/common/http';
 
@@ -13,9 +15,9 @@ import { MatIconModule } from '@angular/material/icon';
 
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 
-import { finalize } from 'rxjs';
+import { finalize, map } from 'rxjs';
 
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
 import { environment } from '@env/environment';
 
@@ -23,26 +25,62 @@ import { AdminCategoryService, Category } from '../../services/admin-category';
 
 import { AdminProductService } from '../../services/admin-product';
 
+import {
+  getProductPricing,
+  parsePriceToPaise,
+} from '@features/products/utils/product-pricing.util';
+
+// Validate Money Amount
+const moneyAmountValidator: ValidatorFn = (control) => {
+  if (control.value === '') {
+    return null;
+  }
+
+  return parsePriceToPaise(control.value) === null ? { invalidAmount: true } : null;
+};
+
+// Validate MRP And Selling Price
+const productPricingValidator: ValidatorFn = (control) => {
+  const price = parsePriceToPaise(control.get('price')?.value);
+
+  const mrp = parsePriceToPaise(control.get('mrp')?.value);
+
+  if (price === null || mrp === null) {
+    return null;
+  }
+
+  return price > mrp ? { priceExceedsMrp: true } : null;
+};
+
 @Component({
   selector: 'app-add-product',
+
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    CurrencyPipe,
     MatFormFieldModule,
     MatInputModule,
     MatIconModule,
     MatSnackBarModule,
     MatSelectModule,
   ],
+
   templateUrl: './add-product.html',
 })
 export class AddProduct implements OnInit {
   private readonly fb = inject(FormBuilder);
+
   private readonly productService = inject(AdminProductService);
+
   private readonly router = inject(Router);
+
   private readonly route = inject(ActivatedRoute);
+
   private readonly snackBar = inject(MatSnackBar);
+
   private readonly destroyRef = inject(DestroyRef);
+
   private readonly categoryService = inject(AdminCategoryService);
 
   // Form Mode
@@ -54,47 +92,92 @@ export class AddProduct implements OnInit {
 
   // Loading State
   readonly isLoadingProduct = signal(false);
+
   readonly isSubmitting = signal(false);
 
   // Image State
   readonly selectedImage = signal<File | null>(null);
+
   readonly imagePreview = signal<string | null>(null);
+
   readonly existingImage = signal<string | null>(null);
 
   readonly displayedImage = computed(() => this.imagePreview() ?? this.existingImage());
 
   // Error State
   readonly imageError = signal<string | null>(null);
+
   readonly submitError = signal<string | null>(null);
+
   readonly loadError = signal<string | null>(null);
 
   // Category State
   readonly categories = signal<Category[]>([]);
+
   readonly isLoadingCategories = signal(false);
+
   readonly categoryLoadError = signal<string | null>(null);
 
   // Reactive Form
-  readonly productForm = this.fb.nonNullable.group({
-    title: ['', [Validators.required, Validators.minLength(3)]],
+  readonly productForm = this.fb.nonNullable.group(
+    {
+      title: ['', [Validators.required, Validators.minLength(3)]],
 
-    price: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]],
-
-    description: ['', [Validators.required, Validators.pattern(/\S/)]],
-
-    category: ['', [Validators.required, Validators.pattern(/\S/)]],
-
-    stockQuantity: [
-      {
-        value: 0,
-        disabled: this.isEditMode,
-      },
-      [
-        Validators.required,
-        Validators.min(0),
-        Validators.max(this.maxStockQuantity),
-        Validators.pattern(/^\d+$/),
+      mrp: [
+        '',
+        [
+          Validators.required,
+          Validators.maxLength(20),
+          Validators.pattern(/^\d+(\.\d{1,2})?$/),
+          moneyAmountValidator,
+        ],
       ],
-    ],
+
+      price: [
+        '',
+        [
+          Validators.required,
+          Validators.maxLength(20),
+          Validators.pattern(/^\d+(\.\d{1,2})?$/),
+          moneyAmountValidator,
+        ],
+      ],
+
+      description: ['', [Validators.required, Validators.pattern(/\S/)]],
+
+      category: ['', [Validators.required, Validators.pattern(/\S/)]],
+
+      stockQuantity: [
+        {
+          value: 0,
+          disabled: this.isEditMode,
+        },
+        [
+          Validators.required,
+          Validators.min(0),
+          Validators.max(this.maxStockQuantity),
+          Validators.pattern(/^\d+$/),
+        ],
+      ],
+    },
+    {
+      validators: productPricingValidator,
+    },
+  );
+
+  // Convert Reactive Form Values Into Signal
+  private readonly formValues = toSignal(
+    this.productForm.valueChanges.pipe(map(() => this.productForm.getRawValue())),
+    {
+      initialValue: this.productForm.getRawValue(),
+    },
+  );
+
+  // Live Product Pricing Preview
+  readonly pricingPreview = computed(() => {
+    const { price, mrp } = this.formValues();
+
+    return getProductPricing(price, mrp);
   });
 
   constructor() {
@@ -118,18 +201,25 @@ export class AddProduct implements OnInit {
     }
 
     this.isLoadingProduct.set(true);
+
     this.loadError.set(null);
 
     this.productService
       .getProduct(this.productId)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isLoadingProduct.set(false)),
+
+        finalize(() => {
+          this.isLoadingProduct.set(false);
+        }),
       )
       .subscribe({
         next: (product) => {
           this.productForm.patchValue({
             title: product.title,
+
+            // Handle Legacy Products
+            mrp: product.mrp ?? product.price,
 
             price: product.price,
 
@@ -161,7 +251,9 @@ export class AddProduct implements OnInit {
 
     this.clearImage();
 
-    if (!file) return;
+    if (!file) {
+      return;
+    }
 
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 
@@ -189,6 +281,7 @@ export class AddProduct implements OnInit {
   // Remove Selected Image
   removeImage(input: HTMLInputElement): void {
     this.clearImage();
+
     input.value = '';
   }
 
@@ -204,7 +297,9 @@ export class AddProduct implements OnInit {
     this.releasePreview();
 
     this.selectedImage.set(null);
+
     this.imagePreview.set(null);
+
     this.imageError.set(null);
   }
 
@@ -237,11 +332,19 @@ export class AddProduct implements OnInit {
       return;
     }
 
-    const { title, price, description, category, stockQuantity } = this.productForm.getRawValue();
+    const { title, mrp, price, description, category, stockQuantity } =
+      this.productForm.getRawValue();
 
     // Validate Product Title
     if (title.trim().length < 3) {
       this.submitError.set('Product title must contain at least 3 characters.');
+
+      return;
+    }
+
+    // Validate Product Pricing
+    if (!getProductPricing(price, mrp)) {
+      this.submitError.set('Enter valid pricing. Selling price cannot exceed MRP.');
 
       return;
     }
@@ -264,6 +367,8 @@ export class AddProduct implements OnInit {
     const formData = new FormData();
 
     formData.append('title', title.trim());
+
+    formData.append('mrp', mrp.trim());
 
     formData.append('price', price.trim());
 
@@ -289,7 +394,10 @@ export class AddProduct implements OnInit {
     request$
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.isSubmitting.set(false)),
+
+        finalize(() => {
+          this.isSubmitting.set(false);
+        }),
       )
       .subscribe({
         next: (response) => {
@@ -297,7 +405,7 @@ export class AddProduct implements OnInit {
             duration: 3000,
           });
 
-          this.router.navigate(['/admin/products']);
+          void this.router.navigate(['/admin/products']);
         },
 
         error: (error: unknown) => {
@@ -317,9 +425,12 @@ export class AddProduct implements OnInit {
 
   // Load Categories
   loadCategories(): void {
-    if (this.isLoadingCategories()) return;
+    if (this.isLoadingCategories()) {
+      return;
+    }
 
     this.isLoadingCategories.set(true);
+
     this.categoryLoadError.set(null);
 
     this.categoryService
@@ -327,7 +438,9 @@ export class AddProduct implements OnInit {
       .pipe(
         takeUntilDestroyed(this.destroyRef),
 
-        finalize(() => this.isLoadingCategories.set(false)),
+        finalize(() => {
+          this.isLoadingCategories.set(false);
+        }),
       )
       .subscribe({
         next: (categories) => {

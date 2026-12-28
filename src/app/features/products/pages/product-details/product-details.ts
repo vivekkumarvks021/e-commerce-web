@@ -36,6 +36,8 @@ import { ProductService } from '../../services/product';
 
 import { getProductImageUrl } from '../../utils/product-image.util';
 
+import { getProductPricing } from '../../utils/product-pricing.util';
+
 import { CartFacade } from '@features/cart/services/cart.facade';
 
 import { ProductReviews } from '@features/reviews/components/product-reviews/product-reviews';
@@ -94,6 +96,32 @@ export class ProductDetails implements OnInit {
     () => !!this.imageUrl() && this.failedImageUrl() !== this.imageUrl(),
   );
 
+  // Product Pricing
+  readonly pricing = computed(() => {
+    const product = this.product();
+
+    if (!product) {
+      return null;
+    }
+
+    return getProductPricing(product.price, product.mrp);
+  });
+
+  readonly hasDiscount = computed(() => this.pricing()?.hasDiscount ?? false);
+
+  readonly discountPercentage = computed(() => this.pricing()?.discountPercentage ?? 0);
+
+  // Discount Badge Label
+  readonly discountBadgeLabel = computed(() => {
+    if (!this.hasDiscount()) {
+      return '';
+    }
+
+    const percentage = this.discountPercentage();
+
+    return percentage > 0 ? `${percentage}% OFF` : 'OFFER';
+  });
+
   // Product Active Status
   readonly isActive = computed(() => !!this.product() && this.product()?.isActive !== false);
 
@@ -142,7 +170,10 @@ export class ProductDetails implements OnInit {
     const product = this.product();
 
     return (
-      !!product && !this.isCartSaving() && this.cartFacade.canAddProduct(product, this.quantity())
+      !!product &&
+      this.pricing() !== null &&
+      !this.isCartSaving() &&
+      this.cartFacade.canAddProduct(product, this.quantity())
     );
   });
 
@@ -154,6 +185,10 @@ export class ProductDetails implements OnInit {
 
     if (this.isOutOfStock()) {
       return 'Out of Stock';
+    }
+
+    if (!this.pricing()) {
+      return 'Price Unavailable';
     }
 
     if (!this.isCartReady()) {
@@ -242,7 +277,7 @@ export class ProductDetails implements OnInit {
 
   // Increase Selected Quantity
   increaseQuantity(): void {
-    if (this.quantity() >= this.maxQuantity() || this.isCartSaving()) {
+    if (this.quantity() >= this.maxQuantity() || this.isCartSaving() || !this.pricing()) {
       return;
     }
 

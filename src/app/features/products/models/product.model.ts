@@ -2,19 +2,12 @@ export interface Product {
   productId: string;
   title: string;
   price: string;
+  mrp?: string;
   description: string;
   category: string;
   productImage: string;
   stockQuantity: number;
   isActive: boolean;
-}
-
-export type ProductStatusFilter = 'active' | 'inactive' | 'all';
-
-export interface ProductQueryParams {
-  sort?: 'asc' | 'desc';
-  limit?: number;
-  status?: ProductStatusFilter;
 }
 
 export interface ProductListResponse {
@@ -28,6 +21,14 @@ export interface ProductDetailsResponse {
   message?: string;
   product: Product[];
 }
+
+export interface ProductQueryParams {
+  sort?: 'asc' | 'desc';
+  limit?: number;
+  status?: ProductStatusFilter;
+}
+
+export type ProductStatusFilter = 'active' | 'inactive' | 'all';
 
 export type StockMovementType =
   'INITIAL_STOCK' | 'ADMIN_ADJUSTMENT' | 'ORDER_PLACED' | 'ORDER_CANCELLED';
@@ -75,8 +76,7 @@ export interface StockHistoryQuery {
 
 export interface StockHistoryResponse {
   success: boolean;
-  message?: string;
-
+  message: string;
   product: {
     productId: string;
     title: string;

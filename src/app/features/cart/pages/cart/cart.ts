@@ -1,11 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+
 import { CurrencyPipe } from '@angular/common';
+
 import { RouterLink } from '@angular/router';
+
 import { MatIconModule } from '@angular/material/icon';
-import { CartFacade } from '../../services/cart.facade';
+
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+
 import { map, of, switchMap, timer } from 'rxjs';
+
+import { CartFacade } from '../../services/cart.facade';
+
 import { getProductImageUrl } from '@features/products/utils/product-image.util';
+
 import { getRemainingStock } from '../../utils/cart-inventory.util';
 
 @Component({
@@ -14,6 +22,7 @@ import { getRemainingStock } from '../../utils/cart-inventory.util';
   imports: [RouterLink, CurrencyPipe, MatIconModule],
 
   templateUrl: './cart.html',
+
   styleUrl: './cart.css',
 
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,18 +32,34 @@ export class Cart {
 
   // Cart State
   readonly count = this.cartFacade.count;
-  readonly subtotal = this.cartFacade.subtotal;
+
   readonly isEmpty = this.cartFacade.isEmpty;
+
+  // Pricing State
+  readonly pricing = this.cartFacade.pricing;
+
+  readonly subtotal = this.cartFacade.subtotal;
+
+  readonly mrpSubtotal = this.cartFacade.mrpSubtotal;
+
+  readonly productDiscount = this.cartFacade.productDiscount;
+
+  readonly hasDiscount = this.cartFacade.hasDiscount;
+
+  readonly hasPricingErrors = this.cartFacade.hasPricingErrors;
 
   // Loading State
   readonly isReady = this.cartFacade.isReady;
+
   readonly isLoading = this.cartFacade.isLoading;
+
   readonly isSaving = this.cartFacade.isSaving;
 
   readonly hasUnsavedChanges = this.cartFacade.hasUnsavedChanges;
 
   // Error State
   readonly loadError = this.cartFacade.loadError;
+
   readonly saveError = this.cartFacade.saveError;
 
   // Inventory State
@@ -48,6 +73,7 @@ export class Cart {
 
   readonly canCheckout = this.cartFacade.canCheckout;
 
+  // Image State
   private readonly failedImages = signal<string[]>([]);
 
   // Show Saving Indicator Only For Slow Requests
@@ -62,7 +88,7 @@ export class Cart {
 
   // Prepare Cart Items
   readonly cartItems = computed(() =>
-    this.cartFacade.items().map((item) => {
+    this.cartFacade.pricedItems().map((item) => {
       const availableQuantity = getRemainingStock(item.product);
 
       const isUnavailable = item.product.isActive === false;
@@ -71,12 +97,12 @@ export class Cart {
 
       const hasInsufficientStock = item.quantity > availableQuantity;
 
+      const hasPricingError = !item.linePricing;
+
       return {
         ...item,
 
         imageUrl: getProductImageUrl(item.product.productImage),
-
-        itemTotal: (Math.round(Number(item.product.price) * 100) * item.quantity) / 100,
 
         availableQuantity,
 
@@ -86,13 +112,16 @@ export class Cart {
 
         hasInsufficientStock,
 
-        canIncrease: this.cartFacade.canAddProduct(item.product),
+        hasPricingError,
+
+        canIncrease: !hasPricingError && this.cartFacade.canAddProduct(item.product),
 
         canDecrease: item.quantity > 1,
       };
     }),
   );
 
+  // Checkout Button Styling
   readonly checkoutButtonClass = computed(() => {
     if (this.canCheckout()) {
       return 'bg-amber-400 text-indigo-950 hover:bg-amber-500';
@@ -102,7 +131,8 @@ export class Cart {
       this.isSaving() &&
       !this.showSaveIndicator() &&
       !this.hasStockConflicts() &&
-      !this.hasUnavailableProducts()
+      !this.hasUnavailableProducts() &&
+      !this.hasPricingErrors()
     ) {
       return 'bg-amber-400 text-indigo-950 cursor-wait';
     }
@@ -110,6 +140,7 @@ export class Cart {
     return 'bg-slate-200 text-slate-500 cursor-not-allowed';
   });
 
+  // Missing Product IDs
   readonly missingProductIds = computed(() => {
     const visibleProductIds = new Set(
       this.cartFacade.items().map((item) => item.product.productId),
@@ -118,6 +149,7 @@ export class Cart {
     return this.unavailableProductIds().filter((productId) => !visibleProductIds.has(productId));
   });
 
+  // Remove Missing Products
   removeMissingProducts(): void {
     const productId = this.missingProductIds()[0];
 
@@ -140,43 +172,51 @@ export class Cart {
       return 'Cart Not Synchronized';
     }
 
-    if (this.hasStockConflicts() || this.hasUnavailableProducts()) {
+    if (this.hasStockConflicts() || this.hasUnavailableProducts() || this.hasPricingErrors()) {
       return 'Resolve Cart Issues';
     }
 
     return 'Proceed to Checkout';
   });
 
+  // Increase Quantity
   increaseQuantity(productId: string): void {
     this.cartFacade.increaseQuantity(productId);
   }
 
+  // Decrease Quantity
   decreaseQuantity(productId: string): void {
     this.cartFacade.decreaseQuantity(productId);
   }
 
+  // Remove Product
   removeProduct(productId: string): void {
     this.cartFacade.removeProduct(productId);
   }
 
+  // Clear Cart
   clearCart(): void {
     this.cartFacade.clearCart();
   }
 
+  // Retry Cart Save
   retrySave(): void {
     this.cartFacade.retrySave();
   }
 
+  // Retry Cart Load
   retryLoad(): void {
     if (!this.isLoading() && !this.isReady()) {
       this.cartFacade.loadCart();
     }
   }
 
+  // Check Image Availability
   showImage(imageUrl: string): boolean {
     return !!imageUrl && !this.failedImages().includes(imageUrl);
   }
 
+  // Handle Image Error
   onImageError(imageUrl: string): void {
     this.failedImages.update((images) => [...images, imageUrl]);
   }

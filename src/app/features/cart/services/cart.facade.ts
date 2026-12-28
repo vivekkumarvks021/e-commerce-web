@@ -6,6 +6,8 @@ import { defer, filter, map, of, take, Observable } from 'rxjs';
 
 import { Product } from '@features/products/models/product.model';
 
+import { getProductPricing } from '@features/products/utils/product-pricing.util';
+
 import { selectCartState } from '../store/cart.reducer';
 
 import { cartActions } from '../store/cart.actions';
@@ -14,6 +16,11 @@ import {
   selectCartItems,
   selectCartCount,
   selectCartSubtotal,
+  selectCartPricedItems,
+  selectCartPricing,
+  selectCartMrpSubtotal,
+  selectCartProductDiscount,
+  selectHasCartPricingErrors,
   selectIsCartEmpty,
 } from '../store/cart.selectors';
 
@@ -32,9 +39,22 @@ export class CartFacade {
 
   readonly count = this.store.selectSignal(selectCartCount);
 
+  readonly isEmpty = this.store.selectSignal(selectIsCartEmpty);
+
+  // Pricing Selectors
+  readonly pricedItems = this.store.selectSignal(selectCartPricedItems);
+
+  readonly pricing = this.store.selectSignal(selectCartPricing);
+
   readonly subtotal = this.store.selectSignal(selectCartSubtotal);
 
-  readonly isEmpty = this.store.selectSignal(selectIsCartEmpty);
+  readonly mrpSubtotal = this.store.selectSignal(selectCartMrpSubtotal);
+
+  readonly productDiscount = this.store.selectSignal(selectCartProductDiscount);
+
+  readonly hasPricingErrors = this.store.selectSignal(selectHasCartPricingErrors);
+
+  readonly hasDiscount = computed(() => !this.hasPricingErrors() && this.productDiscount() > 0);
 
   // Loading State
   readonly isReady = computed(() => this.state().loaded);
@@ -68,7 +88,8 @@ export class CartFacade {
       !this.isSaving() &&
       !this.hasUnsavedChanges() &&
       !this.hasStockConflicts() &&
-      !this.hasUnavailableProducts(),
+      !this.hasUnavailableProducts() &&
+      !this.hasPricingErrors(),
   );
 
   // Get Product Quantity In Cart
@@ -78,13 +99,25 @@ export class CartFacade {
 
   // Get Remaining Stock
   getRemainingStock(product: Product): number {
-    return getRemainingStock(product, this.getCartQuantity(product.productId));
+    return getRemainingStock(
+      product,
+
+      this.getCartQuantity(product.productId),
+    );
   }
 
   // Check Add Product Eligibility
   canAddProduct(product: Product, quantity = 1): boolean {
     return (
-      this.isReady() && canAddQuantity(product, this.getCartQuantity(product.productId), quantity)
+      this.isReady() &&
+      getProductPricing(product.price, product.mrp) !== null &&
+      canAddQuantity(
+        product,
+
+        this.getCartQuantity(product.productId),
+
+        quantity,
+      )
     );
   }
 
@@ -139,13 +172,17 @@ export class CartFacade {
 
   // Increase Product Quantity
   increaseQuantity(productId: string): void {
-    const item = this.items().find((item) => item.product.productId === productId);
+    const item = this.pricedItems().find((item) => item.product.productId === productId);
 
-    if (!item || !this.canAddProduct(item.product)) {
+    if (!item || !item.linePricing || !this.canAddProduct(item.product)) {
       return;
     }
 
-    this.store.dispatch(cartActions.increaseQuantity({ productId }));
+    this.store.dispatch(
+      cartActions.increaseQuantity({
+        productId,
+      }),
+    );
   }
 
   // Decrease Product Quantity
@@ -154,7 +191,11 @@ export class CartFacade {
       return;
     }
 
-    this.store.dispatch(cartActions.decreaseQuantity({ productId }));
+    this.store.dispatch(
+      cartActions.decreaseQuantity({
+        productId,
+      }),
+    );
   }
 
   // Decrease Quantity Or Remove Product
@@ -167,6 +208,7 @@ export class CartFacade {
 
     if (quantity === 1) {
       this.removeProduct(productId);
+
       return;
     }
 

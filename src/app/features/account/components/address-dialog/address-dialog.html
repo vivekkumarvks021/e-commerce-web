@@ -1,0 +1,170 @@
+<h2 mat-dialog-title class="font-bold text-indigo-950">
+  {{ isEditMode ? 'Edit Address' : 'Add New Address' }}
+</h2>
+
+<mat-dialog-content>
+  <form id="address-form" [formGroup]="addressForm" (ngSubmit)="onSubmit()" class="space-y-4 pt-2">
+    <!-- Address Type -->
+    <div>
+      <p class="mb-3 text-sm font-semibold text-slate-700">Address Type</p>
+
+      <div class="grid grid-cols-3 gap-3">
+        @for (type of addressTypes; track type.value) {
+          <button
+            type="button"
+            (click)="selectAddressType(type.value)"
+            [disabled]="isSubmitting() || uncertainSave()"
+            [attr.aria-pressed]="addressForm.controls.addressType.value === type.value"
+            [class.border-violet-500]="addressForm.controls.addressType.value === type.value"
+            [class.bg-violet-50]="addressForm.controls.addressType.value === type.value"
+            [class.text-violet-700]="addressForm.controls.addressType.value === type.value"
+            class="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm font-semibold text-slate-600 transition hover:bg-violet-50 disabled:opacity-50"
+          >
+            <mat-icon>{{ type.icon }}</mat-icon>
+
+            {{ type.label }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Contact Information -->
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>Full Name</mat-label>
+
+        <input matInput formControlName="fullName" autocomplete="name" />
+
+        <mat-error> Enter a valid full name. </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>Mobile Number</mat-label>
+
+        <input
+          matInput
+          formControlName="mobile"
+          inputmode="numeric"
+          maxlength="10"
+          autocomplete="tel-national"
+        />
+
+        <mat-error> Enter a valid mobile number. </mat-error>
+      </mat-form-field>
+    </div>
+
+    <!-- Address Line 1 -->
+    <mat-form-field appearance="outline" class="w-full">
+      <mat-label>Address Line 1</mat-label>
+
+      <input
+        matInput
+        formControlName="addressLine1"
+        autocomplete="address-line1"
+        placeholder="House number, building, street"
+      />
+
+      <mat-error> Enter your complete address. </mat-error>
+    </mat-form-field>
+
+    <!-- Address Line 2 -->
+    <mat-form-field appearance="outline" class="w-full">
+      <mat-label>Address Line 2 (Optional)</mat-label>
+
+      <input
+        matInput
+        formControlName="addressLine2"
+        autocomplete="address-line2"
+        placeholder="Landmark, apartment, area"
+      />
+
+      <mat-error> Address cannot exceed 200 characters. </mat-error>
+    </mat-form-field>
+
+    <!-- City / State / PIN / Country -->
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>City</mat-label>
+
+        <input matInput formControlName="city" autocomplete="address-level2" />
+
+        <mat-error> Enter a valid city. </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>State</mat-label>
+
+        <input matInput formControlName="state" autocomplete="address-level1" />
+
+        <mat-error> Enter a valid state. </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>PIN Code</mat-label>
+
+        <input
+          matInput
+          formControlName="pinCode"
+          inputmode="numeric"
+          maxlength="6"
+          autocomplete="postal-code"
+        />
+
+        <mat-error> Enter a valid 6-digit PIN code. </mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>Country</mat-label>
+
+        <input matInput value="India" readonly />
+
+        <mat-icon matSuffix>lock_outline</mat-icon>
+      </mat-form-field>
+    </div>
+
+    <!-- Default Address -->
+    @if (!isEditMode) {
+      @if (firstAddress) {
+        <div class="flex items-center gap-3 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">
+          <mat-icon>check_circle_outline</mat-icon>
+
+          Your first saved address will automatically become your default address.
+        </div>
+      } @else {
+        <mat-checkbox formControlName="isDefault"> Set as default delivery address </mat-checkbox>
+      }
+    }
+
+    <!-- API Error -->
+    @if (submitError()) {
+      <div role="alert" class="rounded-xl bg-red-50 p-4 text-sm text-red-700">
+        {{ submitError() }}
+      </div>
+    }
+  </form>
+</mat-dialog-content>
+
+<!-- Dialog Actions -->
+<mat-dialog-actions align="end">
+  <button
+    type="button"
+    (click)="closeDialog()"
+    [disabled]="isSubmitting()"
+    class="rounded-xl border border-slate-200 px-5 py-3 font-semibold text-slate-600 disabled:opacity-50"
+  >
+    {{ uncertainSave() ? 'Close & Refresh' : 'Cancel' }}
+  </button>
+
+  <button
+    type="submit"
+    form="address-form"
+    [disabled]="addressForm.invalid || isSubmitting() || uncertainSave()"
+    class="ml-3 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-6 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+  >
+    @if (isSubmitting()) {
+      Saving Address...
+    } @else {
+      {{ isEditMode ? 'Update Address' : 'Save Address' }}
+    }
+  </button>
+</mat-dialog-actions>

@@ -1,0 +1,316 @@
+<section class="space-y-5">
+  <!-- Page Header -->
+  <div
+    class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+  >
+    <div class="flex items-center gap-4">
+      <div
+        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600"
+      >
+        <mat-icon>location_on</mat-icon>
+      </div>
+
+      <div>
+        <h2 class="text-xl font-bold text-indigo-950">Saved Addresses</h2>
+
+        <p class="mt-1 text-sm text-slate-500">Manage your delivery addresses.</p>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      (click)="openAddressDialog()"
+      [disabled]="isBusy() || !isLoaded() || addresses().length >= maxAddresses"
+      class="inline-flex items-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-5 py-3 text-sm font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <mat-icon>add</mat-icon>
+
+      Add Address
+    </button>
+  </div>
+
+  <!-- Loading State -->
+  @if (isLoading() && !isLoaded()) {
+    <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+      @for (item of [1, 2]; track item) {
+        <div class="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white p-5">
+          <div class="h-10 w-24 rounded-lg bg-slate-100"></div>
+
+          <div class="mt-6 h-4 w-40 rounded bg-slate-100"></div>
+
+          <div class="mt-4 h-3 w-full rounded bg-slate-100"></div>
+
+          <div class="mt-3 h-3 w-3/4 rounded bg-slate-100"></div>
+        </div>
+      }
+    </div>
+  } @else if (error() && !isLoaded()) {
+    <!-- Initial Error -->
+    <div class="rounded-2xl border border-red-100 bg-white p-10 text-center">
+      <mat-icon class="text-red-500"> error_outline </mat-icon>
+
+      <h3 class="mt-3 font-bold text-indigo-950">Unable to load addresses</h3>
+
+      <p class="mt-2 text-sm text-red-600">
+        {{ error() }}
+      </p>
+
+      <button
+        type="button"
+        (click)="loadAddresses()"
+        class="mt-5 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white"
+      >
+        Retry
+      </button>
+    </div>
+  } @else {
+    <!-- Refresh Error -->
+    @if (error()) {
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-700"
+      >
+        {{ error() }}
+
+        <button
+          type="button"
+          (click)="loadAddresses()"
+          [disabled]="isBusy()"
+          class="font-semibold underline disabled:opacity-50"
+        >
+          Retry
+        </button>
+      </div>
+    }
+
+    <!-- Empty State -->
+    @if (!addresses().length) {
+      <div
+        class="flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-sm"
+      >
+        <div
+          class="flex h-20 w-20 items-center justify-center rounded-full bg-violet-100 text-violet-600"
+        >
+          <mat-icon class="scale-150"> location_on </mat-icon>
+        </div>
+
+        <h3 class="mt-5 text-xl font-bold text-indigo-950">No saved addresses</h3>
+
+        <p class="mt-2 max-w-sm text-sm text-slate-500">
+          Add your delivery address to make future checkouts faster and easier.
+        </p>
+
+        <button
+          type="button"
+          (click)="openAddressDialog()"
+          [disabled]="isBusy()"
+          class="mt-6 inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white disabled:opacity-50"
+        >
+          <mat-icon>add</mat-icon>
+
+          Add Your First Address
+        </button>
+      </div>
+    } @else {
+      <!-- Address Count -->
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-sm text-slate-500">
+          {{ addresses().length }} of {{ maxAddresses }} saved addresses
+        </p>
+
+        <button
+          type="button"
+          (click)="loadAddresses()"
+          [disabled]="isBusy()"
+          aria-label="Refresh saved addresses"
+          class="flex items-center gap-1 text-sm font-semibold text-violet-600 disabled:opacity-50"
+        >
+          <mat-icon [class.animate-spin]="isLoading()"> refresh </mat-icon>
+
+          Refresh
+        </button>
+      </div>
+
+      <!-- Address Cards -->
+      <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        @for (address of addresses(); track address.addressId) {
+          <article
+            class="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            [class.border-violet-400]="address.isDefault"
+            [class.ring-2]="address.isDefault"
+            [class.ring-violet-100]="address.isDefault"
+          >
+            <!-- Address Type -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div
+                  class="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-100 text-violet-600"
+                >
+                  <mat-icon>
+                    {{ getAddressIcon(address.addressType) }}
+                  </mat-icon>
+                </div>
+
+                <span class="font-bold text-indigo-950">
+                  {{ getAddressLabel(address.addressType) }}
+                </span>
+              </div>
+
+              @if (address.isDefault) {
+                <span
+                  class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700"
+                >
+                  <mat-icon class="scale-75"> check_circle </mat-icon>
+
+                  Default
+                </span>
+              }
+            </div>
+
+            <!-- Address Information -->
+            <div class="mt-5 flex-1 space-y-2">
+              <h3 class="font-bold text-slate-800">
+                {{ address.fullName }}
+              </h3>
+
+              <p class="break-words text-sm text-slate-600">
+                {{ address.addressLine1 }}
+              </p>
+
+              @if (address.addressLine2) {
+                <p class="break-words text-sm text-slate-600">
+                  {{ address.addressLine2 }}
+                </p>
+              }
+
+              <p class="text-sm text-slate-600">
+                {{ address.city }}, {{ address.state }} -
+                {{ address.pinCode }}
+              </p>
+
+              <p class="text-sm text-slate-600">
+                {{ address.country }}
+              </p>
+
+              <div class="flex items-center gap-2 pt-2 font-medium text-slate-700">
+                <mat-icon class="scale-75 text-slate-500"> phone </mat-icon>
+
+                {{ address.mobile }}
+              </div>
+            </div>
+
+            <!-- Edit & Delete -->
+            <div
+              class="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4"
+            >
+              <button
+                type="button"
+                (click)="openAddressDialog(address)"
+                [disabled]="isBusy()"
+                class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-violet-600 hover:bg-violet-50 disabled:opacity-50"
+              >
+                <mat-icon class="scale-90">edit</mat-icon>
+
+                Edit
+              </button>
+
+              <button
+                type="button"
+                (click)="openDeleteDialog(address, deleteAddressDialog)"
+                [disabled]="isBusy()"
+                class="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+              >
+                <mat-icon class="scale-90"> delete_outline </mat-icon>
+
+                Delete
+              </button>
+            </div>
+
+            <!-- Set Default Address -->
+            @if (!address.isDefault) {
+              <button
+                type="button"
+                (click)="setDefaultAddress(address)"
+                [disabled]="isBusy()"
+                class="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-violet-200 bg-violet-50/50 px-4 py-3 text-sm font-semibold text-violet-700 hover:bg-violet-100 disabled:opacity-50"
+              >
+                @if (pendingAddressId() === address.addressId) {
+                  <mat-icon class="animate-spin">sync</mat-icon>
+
+                  Updating...
+                } @else {
+                  <mat-icon>check_circle_outline</mat-icon>
+
+                  Set as Default
+                }
+              </button>
+            }
+          </article>
+        }
+      </div>
+    }
+  }
+</section>
+
+<!-- Delete Address Confirmation Dialog -->
+<ng-template #deleteAddressDialog let-address>
+  <h2 mat-dialog-title>
+    <div class="flex items-center gap-3">
+      <div
+        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600"
+      >
+        <mat-icon>delete_outline</mat-icon>
+      </div>
+
+      <span class="font-bold text-indigo-950"> Delete Address? </span>
+    </div>
+  </h2>
+
+  <mat-dialog-content>
+    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+      <p class="font-semibold text-slate-800">
+        {{ address.fullName }}
+      </p>
+
+      <p class="mt-1 text-sm text-slate-600">
+        {{ address.addressLine1 }}
+      </p>
+
+      <p class="text-sm text-slate-600">
+        {{ address.city }}, {{ address.state }} - {{ address.pinCode }}
+      </p>
+    </div>
+
+    <p class="mt-4 text-sm leading-relaxed text-slate-600">
+      This address will be removed from your saved addresses. Your previously placed orders will not
+      be affected.
+    </p>
+
+    @if (address.isDefault) {
+      <div class="mt-4 flex items-start gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-700">
+        <mat-icon class="shrink-0"> warning_amber </mat-icon>
+
+        <span>
+          This is your default address. Another saved address will become the default if available.
+        </span>
+      </div>
+    }
+  </mat-dialog-content>
+
+  <mat-dialog-actions align="end">
+    <button
+      type="button"
+      [mat-dialog-close]="false"
+      class="rounded-xl border border-slate-200 px-5 py-3 font-semibold text-slate-600"
+    >
+      Cancel
+    </button>
+
+    <button
+      type="button"
+      [mat-dialog-close]="true"
+      class="ml-3 rounded-xl bg-red-600 px-5 py-3 font-semibold text-white hover:bg-red-700"
+    >
+      Delete Address
+    </button>
+  </mat-dialog-actions>
+</ng-template>

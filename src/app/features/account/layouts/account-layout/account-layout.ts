@@ -45,6 +45,11 @@ export class AccountLayout {
       route: '/account/profile',
     },
     {
+      label: 'Saved Addresses',
+      icon: 'location_on',
+      route: '/account/addresses',
+    },
+    {
       label: 'My Orders',
       icon: 'receipt_long',
       route: '/orders',

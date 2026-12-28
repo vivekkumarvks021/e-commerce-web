@@ -1,0 +1,152 @@
+<div class="space-y-4">
+  @if (pricing(); as price) {
+    <!-- Total MRP And Product Discount -->
+    @if (hasProductDiscount()) {
+      <!-- Total MRP -->
+      <div class="flex justify-between gap-3 text-sm">
+        <span class="text-slate-500"> Total MRP </span>
+
+        <span class="font-medium tabular-nums text-slate-700">
+          {{ price.mrpSubtotalInPaise / 100 | currency: 'INR' }}
+        </span>
+      </div>
+
+      <!-- Product Discount -->
+      <div class="flex justify-between gap-3 text-sm">
+        <span class="text-slate-500"> Product Discount </span>
+
+        <span class="font-semibold tabular-nums text-emerald-600">
+          −
+          {{ price.productDiscountInPaise / 100 | currency: 'INR' }}
+        </span>
+      </div>
+    }
+
+    <!-- Selling Price Subtotal -->
+    <div class="flex justify-between gap-3 text-sm">
+      <span class="text-slate-500"> Subtotal </span>
+
+      <span class="font-semibold tabular-nums text-slate-800">
+        {{ price.subtotalInPaise / 100 | currency: 'INR' }}
+      </span>
+    </div>
+
+    <!-- Applied Coupon -->
+    @if (coupon(); as appliedCoupon) {
+      <div class="rounded-xl border border-violet-100 bg-violet-50/70 p-4">
+        <div class="flex items-start gap-3">
+          <!-- Coupon Icon -->
+          <div
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600"
+          >
+            <mat-icon> confirmation_number </mat-icon>
+          </div>
+
+          <!-- Coupon Information -->
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-medium text-violet-600">Coupon Applied</p>
+
+            <p class="mt-1 break-all font-bold tracking-wide text-violet-800">
+              {{ appliedCoupon.code }}
+            </p>
+
+            <!-- Coupon Discount Type -->
+            <p class="mt-1 text-xs text-slate-500">
+              @if (appliedCoupon.discountType === 'PERCENTAGE') {
+                {{ appliedCoupon.discountValue }}% discount offer
+              } @else {
+                {{ appliedCoupon.discountValue / 100 | currency: 'INR' }}
+                fixed discount offer
+              }
+            </p>
+          </div>
+
+          <!-- Coupon Success Icon -->
+          <mat-icon class="shrink-0 text-emerald-600"> check_circle </mat-icon>
+        </div>
+
+        <!-- Coupon Discount Amount -->
+        <div class="mt-4 flex items-center justify-between gap-3 border-t border-violet-100 pt-3">
+          <span class="text-sm text-slate-600"> Coupon Discount </span>
+
+          <span class="font-bold tabular-nums text-emerald-700">
+            −
+            {{ price.couponDiscountInPaise / 100 | currency: 'INR' }}
+          </span>
+        </div>
+      </div>
+    } @else if (hasCouponDiscount()) {
+      <!-- Fallback For Missing Coupon Metadata -->
+      <div class="flex justify-between gap-3">
+        <div>
+          <span class="text-sm text-slate-500"> Coupon Discount </span>
+
+          <p class="mt-1 text-xs text-slate-400">Coupon code unavailable</p>
+        </div>
+
+        <span class="text-sm font-semibold tabular-nums text-emerald-600">
+          −
+          {{ price.couponDiscountInPaise / 100 | currency: 'INR' }}
+        </span>
+      </div>
+    }
+
+    <!-- Delivery Charges -->
+    <div class="flex justify-between gap-3 text-sm">
+      <span class="text-slate-500"> Delivery Charges </span>
+
+      @if (price.deliveryChargeInPaise === 0) {
+        <span class="font-semibold text-emerald-600"> FREE </span>
+      } @else {
+        <span class="font-medium tabular-nums text-slate-700">
+          {{ price.deliveryChargeInPaise / 100 | currency: 'INR' }}
+        </span>
+      }
+    </div>
+
+    <!-- Final Total Amount -->
+    <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-5">
+      <span class="text-base font-bold text-indigo-950">
+        {{ totalLabel() }}
+      </span>
+
+      <span class="text-2xl font-bold tabular-nums text-brand-primary">
+        {{ price.totalInPaise / 100 | currency: 'INR' }}
+      </span>
+    </div>
+
+    <!-- Total Savings -->
+    @if (hasSavings()) {
+      <div
+        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-emerald-700"
+      >
+        <div class="flex items-center gap-2">
+          <mat-icon class="shrink-0"> savings </mat-icon>
+
+          <span class="text-sm font-semibold">
+            {{ order().status === 'CANCELLED' ? 'Original Order Savings' : 'Total Savings' }}
+          </span>
+        </div>
+
+        <span class="font-bold tabular-nums">
+          {{ price.totalSavingsInPaise / 100 | currency: 'INR' }}
+        </span>
+      </div>
+    }
+
+    <!-- Pricing Snapshot Warning -->
+    @if (!price.isConsistent) {
+      <div
+        role="status"
+        class="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800"
+      >
+        <mat-icon class="shrink-0"> info_outline </mat-icon>
+
+        <p>
+          The saved pricing breakdown is incomplete or inconsistent. The displayed total is the
+          original stored order amount.
+        </p>
+      </div>
+    }
+  }
+</div>

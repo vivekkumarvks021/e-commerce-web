@@ -11,10 +11,8 @@
   <!-- Loading State -->
   @if (isLoading()) {
     <div class="rounded-2xl bg-white p-12 text-center">Loading order details...</div>
-  }
-
-  <!-- Error State -->
-  @else if (error()) {
+  } @else if (error()) {
+    <!-- Error State -->
     <div class="rounded-2xl bg-white p-12 text-center">
       <p class="text-red-600">
         {{ error() }}
@@ -55,7 +53,7 @@
           <h2
             class="flex items-center gap-3 border-b border-slate-200 p-5 text-lg font-bold text-indigo-950"
           >
-            <mat-icon class="text-violet-600"> inventory_2 </mat-icon>
+            <mat-icon class="text-violet-600">inventory_2</mat-icon>
 
             Ordered Products
           </h2>
@@ -65,8 +63,11 @@
               <thead class="bg-indigo-50 text-indigo-950">
                 <tr>
                   <th class="p-4">Product</th>
-                  <th class="p-4">Price</th>
+
+                  <th class="p-4">Unit Price</th>
+
                   <th class="p-4">Quantity</th>
+
                   <th class="p-4">Total</th>
                 </tr>
               </thead>
@@ -74,20 +75,44 @@
               <tbody class="divide-y divide-slate-100">
                 @for (item of details.items; track item.productId) {
                   <tr class="transition hover:bg-slate-50">
+                    <!-- Product Title -->
                     <td class="p-4 font-semibold">
                       {{ item.title }}
                     </td>
 
+                    <!-- Selling Price And MRP -->
                     <td class="p-4">
-                      {{ item.unitPriceInPaise / 100 | currency: 'INR' }}
+                      <p class="font-semibold tabular-nums text-slate-800">
+                        {{ item.unitPriceInPaise / 100 | currency: 'INR' }}
+                      </p>
+
+                      @if (
+                        item.unitMrpInPaise != null && item.unitMrpInPaise > item.unitPriceInPaise
+                      ) {
+                        <p class="mt-1 text-xs tabular-nums text-slate-400 line-through">
+                          {{ item.unitMrpInPaise / 100 | currency: 'INR' }}
+                        </p>
+                      }
                     </td>
 
+                    <!-- Quantity -->
                     <td class="p-4">
                       {{ item.quantity }}
                     </td>
 
-                    <td class="p-4 font-bold text-indigo-950">
-                      {{ item.totalInPaise / 100 | currency: 'INR' }}
+                    <!-- Product Total -->
+                    <td class="p-4">
+                      <p class="font-bold tabular-nums text-indigo-950">
+                        {{ item.totalInPaise / 100 | currency: 'INR' }}
+                      </p>
+
+                      @if (
+                        item.mrpTotalInPaise != null && item.mrpTotalInPaise > item.totalInPaise
+                      ) {
+                        <p class="mt-1 text-xs tabular-nums text-slate-400 line-through">
+                          {{ item.mrpTotalInPaise / 100 | currency: 'INR' }}
+                        </p>
+                      }
                     </td>
                   </tr>
                 }
@@ -99,7 +124,7 @@
         <!-- Shipping Address -->
         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 class="mb-5 flex items-center gap-3 text-lg font-bold text-indigo-950">
-            <mat-icon class="text-violet-600"> location_on </mat-icon>
+            <mat-icon class="text-violet-600">location_on</mat-icon>
 
             Shipping Address
           </h2>
@@ -136,7 +161,7 @@
           </div>
         </div>
 
-        <!-- Reusable Order Tracking Component -->
+        <!-- Order Tracking -->
         <app-order-tracking
           id="order-tracking"
           [status]="details.status"
@@ -199,6 +224,7 @@
                 <div>
                   <label for="courier-name" class="mb-2 block text-sm font-medium text-slate-600">
                     Courier Partner
+
                     <span class="text-red-500">*</span>
                   </label>
 
@@ -219,13 +245,14 @@
                   }
                 </div>
 
-                <!-- AWB / Tracking Number -->
+                <!-- AWB Tracking Number -->
                 <div>
                   <label
                     for="tracking-number"
                     class="mb-2 block text-sm font-medium text-slate-600"
                   >
                     AWB / Tracking Number
+
                     <span class="text-red-500">*</span>
                   </label>
 
@@ -250,6 +277,7 @@
                 <div>
                   <label for="delivery-date" class="mb-2 block text-sm font-medium text-slate-600">
                     Expected Delivery Date
+
                     <span class="text-red-500">*</span>
                   </label>
 
@@ -275,7 +303,7 @@
               <div
                 class="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-600"
               >
-                <mat-icon class="shrink-0"> warning </mat-icon>
+                <mat-icon class="shrink-0">warning</mat-icon>
 
                 <p>Cancelling this order cannot be reversed.</p>
               </div>
@@ -289,11 +317,11 @@
               class="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-indigo-700 to-violet-600 p-3 font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               @if (isUpdating()) {
-                <mat-icon class="animate-spin"> autorenew </mat-icon>
+                <mat-icon class="animate-spin">autorenew</mat-icon>
 
                 Updating...
               } @else {
-                <mat-icon> check_circle </mat-icon>
+                <mat-icon>check_circle</mat-icon>
 
                 Update Status
               }
@@ -301,7 +329,7 @@
           } @else {
             <!-- Final Status -->
             <div
-              class="mt-4 flex items-center gap-2 rounded-xl bg-slate-100 p-3 text-sm text-slate-500"
+              class="mt-4 flex items-start gap-2 rounded-xl bg-slate-100 p-3 text-sm text-slate-500"
             >
               <mat-icon>info_outline</mat-icon>
 
@@ -324,26 +352,27 @@
           }
         </div>
 
-        <!-- Payment & Price Summary -->
+        <!-- Payment & Order Summary -->
         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 class="mb-5 flex items-center gap-3 text-lg font-bold text-indigo-950">
             <mat-icon>receipt_long</mat-icon>
+
             Order Summary
           </h2>
 
           <div class="space-y-4">
             <!-- Payment Method -->
             <div class="flex justify-between gap-2">
-              <span class="text-slate-500">Payment Method</span>
+              <span class="text-slate-500"> Payment Method </span>
 
-              <span class="font-semibold">
+              <span class="text-right font-semibold">
                 {{ details.paymentMethod === 'COD' ? 'Cash on Delivery' : details.paymentMethod }}
               </span>
             </div>
 
             <!-- Payment Status -->
             <div class="flex items-center justify-between gap-2">
-              <span class="text-slate-500">Payment Status</span>
+              <span class="text-slate-500"> Payment Status </span>
 
               <span
                 class="rounded-full px-3 py-1 text-xs font-semibold"
@@ -362,6 +391,7 @@
               <div class="rounded-xl bg-emerald-50 p-3">
                 <p class="flex items-center gap-2 text-sm font-semibold text-emerald-700">
                   <mat-icon>check_circle</mat-icon>
+
                   Payment Confirmed
                 </p>
 
@@ -371,31 +401,9 @@
               </div>
             }
 
-            <!-- Subtotal -->
-            <div class="flex justify-between gap-2">
-              <span class="text-slate-500">Subtotal</span>
-
-              <span>
-                {{ details.subtotalInPaise / 100 | currency: 'INR' }}
-              </span>
-            </div>
-
-            <!-- Delivery Charges -->
-            <div class="flex justify-between gap-2">
-              <span class="text-slate-500">Delivery Charges</span>
-
-              <span>
-                {{ details.deliveryChargeInPaise / 100 | currency: 'INR' }}
-              </span>
-            </div>
-
-            <!-- Total Amount -->
-            <div class="flex items-center justify-between border-t border-slate-200 pt-4">
-              <span class="font-bold text-indigo-950"> Total Amount </span>
-
-              <span class="text-2xl font-bold text-violet-700">
-                {{ details.totalInPaise / 100 | currency: 'INR' }}
-              </span>
+            <!-- Reusable Order Price Summary -->
+            <div class="border-t border-slate-200 pt-4">
+              <app-order-price-summary [order]="details" totalLabel="Total Amount" />
             </div>
 
             <!-- Confirm Payment -->

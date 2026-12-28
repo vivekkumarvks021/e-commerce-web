@@ -1,3 +1,5 @@
+import type { AppliedCoupon } from '@features/coupons/models/coupon.model';
+
 export interface ShippingAddress {
   fullName: string;
   mobile: string;
@@ -18,6 +20,7 @@ export interface PlaceOrderRequest {
   }[];
   expectedTotalInPaise: number;
   shippingAddress: ShippingAddress;
+  couponCode?: string;
 }
 
 export interface OrderItem {
@@ -27,6 +30,11 @@ export interface OrderItem {
   quantity: number;
   unitPriceInPaise: number;
   totalInPaise: number;
+
+  // Optional For Backward Compatibility With Existing Orders
+  unitMrpInPaise?: number;
+  mrpTotalInPaise?: number;
+  productDiscountInPaise?: number;
 }
 
 export type OrderStatus =
@@ -45,6 +53,13 @@ export interface Order {
   subtotalInPaise: number;
   deliveryChargeInPaise: number;
   totalInPaise: number;
+
+  // Order Pricing And Coupon Snapshot
+  mrpSubtotalInPaise?: number;
+  productDiscountInPaise?: number;
+  couponDiscountInPaise?: number;
+  totalSavingsInPaise?: number;
+  coupon?: AppliedCoupon | null;
   status: OrderStatus;
   paymentMethod: 'COD';
   paymentStatus: 'PENDING' | 'PAID' | 'CANCELLED';

@@ -35,7 +35,14 @@ import { CartFacade } from '@features/cart/services/cart.facade';
 import { CartItem } from '@features/cart/models/cart.model';
 
 import { OrderService } from '@features/orders/services/order';
-import { PlaceOrderRequest } from '@features/orders/models/order.model';
+import type { PlaceOrderRequest } from '@features/orders/models/order.model';
+
+import { CouponService } from '@features/coupons/services/coupon.service';
+import type {
+  AppliedCoupon,
+  CheckoutPricing,
+  CouponValidationResponse,
+} from '@features/coupons/models/coupon.model';
 
 import { AddressService } from '@features/account/services/address.service';
 
@@ -49,6 +56,12 @@ import {
 } from '@features/account/models/address.model';
 
 import { AddressDialog } from '@features/account/components/address-dialog/address-dialog';
+
+interface AppliedCouponQuote {
+  cartKey: string;
+  coupon: AppliedCoupon;
+  pricing: CheckoutPricing;
+}
 
 @Component({
   selector: 'app-checkout',
@@ -73,6 +86,7 @@ export class Checkout implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly cartFacade = inject(CartFacade);
   private readonly orderService = inject(OrderService);
+  private readonly couponService = inject(CouponService);
   private readonly addressService = inject(AddressService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -90,6 +104,9 @@ export class Checkout implements OnInit {
 
   // Cart State
   readonly cartItems = this.cartFacade.items;
+  readonly pricedItems = this.cartFacade.pricedItems;
+  readonly cartPricing = this.cartFacade.pricing;
+  readonly hasPricingErrors = this.cartFacade.hasPricingErrors;
   readonly isEmpty = this.cartFacade.isEmpty;
   readonly isReady = this.cartFacade.isReady;
   readonly isLoading = this.cartFacade.isLoading;
@@ -117,6 +134,20 @@ export class Checkout implements OnInit {
   readonly orderError = signal<string | null>(null);
 
   readonly pendingRequest = signal<PlaceOrderRequest | null>(null);
+
+  // Keep the displayed pricing snapshot tied to the exact pending request.
+  private readonly pendingPricing = signal<CheckoutPricing | null>(null);
+
+  // Coupon State
+  readonly couponCode = signal('');
+
+  readonly isApplyingCoupon = signal(false);
+
+  readonly couponError = signal<string | null>(null);
+
+  private readonly couponQuote = signal<AppliedCouponQuote | null>(null);
+
+  private readonly couponInvalidated = signal(false);
 
   private pendingAddressToSave: CreateAddressRequest | null = null;
 
@@ -216,19 +247,88 @@ export class Checkout implements OnInit {
       this.savedAddresses().length < this.maxAddresses,
   );
 
-  // Order Summary
-  readonly subtotalInPaise = computed(() =>
-    this.cartItems().reduce(
-      (total, item) => total + Math.round(Number(item.product.price) * 100) * item.quantity,
-      0,
-    ),
+  // Cart Snapshot Used To Bind A Coupon Quote To Current Products And Pricing
+  private readonly cartKey = computed(() =>
+    JSON.stringify({
+      userId: this.currentUser()?.userId ?? null,
+      products: this.cartItems()
+        .map((item) => ({
+          productId: item.product.productId,
+          quantity: item.quantity,
+          price: item.product.price,
+          mrp: item.product.mrp ?? item.product.price,
+        }))
+        .sort((a, b) => a.productId.localeCompare(b.productId)),
+    }),
   );
 
-  readonly subtotal = computed(() => this.subtotalInPaise() / 100);
+  readonly isCouponStale = computed(() => {
+    const quote = this.couponQuote();
 
-  readonly deliveryCharge = 0;
+    return !!quote && (this.couponInvalidated() || quote.cartKey !== this.cartKey());
+  });
 
-  readonly totalAmount = computed(() => this.subtotal() + this.deliveryCharge);
+  readonly appliedCoupon = computed(() => {
+    const quote = this.couponQuote();
+
+    return quote && !this.isCouponStale() ? quote.coupon : null;
+  });
+
+  readonly canEditCoupon = computed(
+    () =>
+      !this.pendingRequest() &&
+      !this.isSubmitting() &&
+      !this.isApplyingCoupon() &&
+      !this.isStockDialogOpen() &&
+      !this.isResolvingStock() &&
+      !this.isAddressDialogOpen(),
+  );
+
+  readonly canApplyCoupon = computed(
+    () =>
+      this.canEditCoupon() &&
+      this.cartFacade.canCheckout() &&
+      !!this.cartPricing() &&
+      !this.appliedCoupon() &&
+      !!this.couponCode().trim(),
+  );
+
+  // Order Summary (All Arithmetic In Integer Paise)
+  readonly deliveryChargeInPaise = 0;
+
+  readonly checkoutPricing = computed<CheckoutPricing | null>(() => {
+    const base = this.cartPricing();
+
+    if (!base) {
+      return null;
+    }
+
+    const quote = this.couponQuote();
+
+    if (quote && !this.isCouponStale()) {
+      return quote.pricing;
+    }
+
+    const totalInPaise = base.subtotalInPaise + this.deliveryChargeInPaise;
+
+    if (!Number.isSafeInteger(totalInPaise)) {
+      return null;
+    }
+
+    return {
+      mrpSubtotalInPaise: base.mrpSubtotalInPaise,
+      subtotalInPaise: base.subtotalInPaise,
+      productDiscountInPaise: base.productDiscountInPaise,
+      couponDiscountInPaise: 0,
+      deliveryChargeInPaise: this.deliveryChargeInPaise,
+      totalInPaise,
+      totalSavingsInPaise: base.productDiscountInPaise,
+    };
+  });
+
+  readonly displayPricing = computed(() =>
+    this.pendingRequest() ? this.pendingPricing() : this.checkoutPricing(),
+  );
 
   readonly paymentMethod = 'COD';
 
@@ -251,7 +351,20 @@ export class Checkout implements OnInit {
     () =>
       this.cartFacade.canCheckout() &&
       !this.isAddressSelectionLocked() &&
-      this.hasShippingAddressSelection(),
+      this.hasShippingAddressSelection() &&
+      !!this.checkoutPricing() &&
+      !this.isApplyingCoupon() &&
+      !this.isCouponStale(),
+  );
+
+  // Retry Uses The Frozen Payload, Not The Current Cart Or Coupon State
+  readonly canSubmitOrder = computed(() =>
+    this.pendingRequest()
+      ? !this.isSubmitting() &&
+        !this.isResolvingStock() &&
+        !this.isStockDialogOpen() &&
+        !this.isAddressDialogOpen()
+      : this.canPlaceOrder(),
   );
 
   // Stock Correction Eligibility
@@ -263,6 +376,7 @@ export class Checkout implements OnInit {
       !this.hasUnsavedChanges() &&
       !this.isResolvingStock() &&
       !this.isSubmitting() &&
+      !this.isApplyingCoupon() &&
       !this.pendingRequest() &&
       this.hasInventoryIssues(),
   );
@@ -701,19 +815,174 @@ export class Checkout implements OnInit {
     );
   }
 
+  // Coupon Input
+  onCouponInput(value: string): void {
+    if (!this.canEditCoupon() || this.appliedCoupon()) {
+      return;
+    }
+
+    this.couponCode.set(value.toUpperCase());
+
+    this.couponError.set(null);
+  }
+
+  // Remove Coupon Or Discard A Stale Quote
+  removeCoupon(): void {
+    if (!this.canEditCoupon()) {
+      return;
+    }
+
+    this.clearCouponState();
+  }
+
+  private clearCouponState(): void {
+    this.couponQuote.set(null);
+    this.couponInvalidated.set(false);
+    this.couponCode.set('');
+    this.couponError.set(null);
+  }
+
+  private invalidateCoupon(): void {
+    if (this.couponQuote()) {
+      this.couponInvalidated.set(true);
+    }
+  }
+
+  // Ensure The Server Quote Matches The Current Local Cart Pricing
+  private isValidCouponQuote(response: CouponValidationResponse, code: string): boolean {
+    const base = this.cartPricing();
+
+    if (!base) {
+      return false;
+    }
+
+    const { pricing, coupon } = response;
+
+    const amounts = [
+      pricing.mrpSubtotalInPaise,
+      pricing.subtotalInPaise,
+      pricing.productDiscountInPaise,
+      pricing.couponDiscountInPaise,
+      pricing.deliveryChargeInPaise,
+      pricing.totalInPaise,
+      pricing.totalSavingsInPaise,
+      coupon.discountInPaise,
+    ];
+
+    if (amounts.some((amount) => !Number.isSafeInteger(amount) || amount < 0)) {
+      return false;
+    }
+
+    return (
+      coupon.code === code &&
+      pricing.mrpSubtotalInPaise === base.mrpSubtotalInPaise &&
+      pricing.subtotalInPaise === base.subtotalInPaise &&
+      pricing.productDiscountInPaise === base.productDiscountInPaise &&
+      pricing.deliveryChargeInPaise === this.deliveryChargeInPaise &&
+      pricing.couponDiscountInPaise === coupon.discountInPaise &&
+      coupon.discountInPaise > 0 &&
+      coupon.discountInPaise <= base.subtotalInPaise &&
+      pricing.totalInPaise ===
+        base.subtotalInPaise - coupon.discountInPaise + this.deliveryChargeInPaise &&
+      pricing.totalSavingsInPaise === base.productDiscountInPaise + coupon.discountInPaise
+    );
+  }
+
+  // Apply Coupon: Validation Only, No Redemption Yet
+  applyCoupon(): void {
+    if (!this.canApplyCoupon()) {
+      return;
+    }
+
+    const code = this.couponCode().trim().toUpperCase();
+
+    if (!/^[A-Z0-9_-]{3,30}$/.test(code)) {
+      this.couponError.set('Enter a valid coupon code.');
+      return;
+    }
+
+    const cartKey = this.cartKey();
+
+    this.couponCode.set(code);
+    this.couponError.set(null);
+    this.isApplyingCoupon.set(true);
+
+    this.couponService
+      .validateCoupon(code)
+      .pipe(
+        timeout(15000),
+
+        takeUntilDestroyed(this.destroyRef),
+
+        finalize(() => {
+          this.isApplyingCoupon.set(false);
+        }),
+      )
+      .subscribe({
+        next: (response) => {
+          // Ignore A Quote If The Cart Or Session Changed During Validation
+          if (
+            this.cartKey() !== cartKey ||
+            !this.cartFacade.canCheckout() ||
+            this.pendingRequest()
+          ) {
+            this.invalidateCoupon();
+
+            this.couponError.set(
+              'Your cart has changed. Review your cart and apply the coupon again.',
+            );
+
+            return;
+          }
+
+          // A New Price On The Server Requires A Fresh Cart Review
+          if (!this.isValidCouponQuote(response, code)) {
+            this.invalidateCoupon();
+
+            this.couponError.set(
+              'Cart pricing could not be confirmed. Review the latest total and apply again.',
+            );
+
+            this.cartFacade.loadCart();
+
+            return;
+          }
+
+          this.couponQuote.set({
+            cartKey,
+            coupon: response.coupon,
+            pricing: response.pricing,
+          });
+
+          this.couponInvalidated.set(false);
+
+          this.orderError.set(null);
+        },
+
+        error: (error: unknown) => {
+          this.invalidateCoupon();
+
+          this.couponError.set(
+            this.getErrorMessage(error, 'Unable to apply coupon. Please try again.'),
+          );
+
+          if (this.isInventoryConflict(error)) {
+            this.cartFacade.loadCart();
+          }
+        },
+      });
+  }
+
   // Get Product Image URL
   getImageUrl(image: string): string {
     return `${environment.apiUrl.replace(/\/$/, '')}/${image.replace(/^\/+/, '')}`;
-  }
-
-  getItemTotal(price: string, quantity: number): number {
-    return (Math.round(Number(price) * 100) * quantity) / 100;
   }
 
   // Open Stock Conflict Dialog
   reviewStockIssues(): void {
     if (
       this.stockDialogRef ||
+      this.isApplyingCoupon() ||
       this.isAddressDialogOpen() ||
       this.isSaving() ||
       this.isResolvingStock() ||
@@ -722,6 +991,8 @@ export class Checkout implements OnInit {
     ) {
       return;
     }
+
+    this.invalidateCoupon();
 
     this.previousCartItems.set([...this.cartItems()]);
 
@@ -755,6 +1026,8 @@ export class Checkout implements OnInit {
     }
 
     this.stockDialogError.set(null);
+
+    this.invalidateCoupon();
 
     this.cartFacade.loadCart();
   }
@@ -802,7 +1075,11 @@ export class Checkout implements OnInit {
         next: () => {
           this.pendingRequest.set(null);
 
+          this.pendingPricing.set(null);
+
           this.pendingAddressToSave = null;
+
+          this.invalidateCoupon();
 
           this.orderError.set(null);
 
@@ -826,7 +1103,9 @@ export class Checkout implements OnInit {
     return (
       error instanceof HttpErrorResponse &&
       error.status === 409 &&
-      ['INSUFFICIENT_STOCK', 'PRODUCT_UNAVAILABLE'].includes(error.error?.code)
+      ['INSUFFICIENT_STOCK', 'PRODUCT_UNAVAILABLE'].includes(
+        error.error?.code ?? error.error?.details?.code,
+      )
     );
   }
 
@@ -834,6 +1113,7 @@ export class Checkout implements OnInit {
   placeOrder(): void {
     if (
       this.isSubmitting() ||
+      this.isApplyingCoupon() ||
       this.isResolvingStock() ||
       this.isAddressDialogOpen() ||
       this.isStockDialogOpen()
@@ -858,7 +1138,16 @@ export class Checkout implements OnInit {
         return;
       }
 
-      const expectedTotalInPaise = this.subtotalInPaise() + Math.round(this.deliveryCharge * 100);
+      const pricing = this.checkoutPricing();
+
+      if (!pricing) {
+        this.orderError.set('Invalid order total.');
+        return;
+      }
+
+      const expectedTotalInPaise = pricing.totalInPaise;
+
+      const coupon = this.appliedCoupon();
 
       if (!Number.isSafeInteger(expectedTotalInPaise) || expectedTotalInPaise < 0) {
         this.orderError.set('Invalid order total.');
@@ -879,7 +1168,12 @@ export class Checkout implements OnInit {
         expectedTotalInPaise,
 
         shippingAddress,
+
+        ...(coupon ? { couponCode: coupon.code } : {}),
       };
+
+      // Freeze All Pricing Fields Alongside The Request.
+      this.pendingPricing.set({ ...pricing });
 
       // Prepare Optional Address Save Request
       this.pendingAddressToSave =
@@ -917,6 +1211,10 @@ export class Checkout implements OnInit {
         next: (order) => {
           this.pendingRequest.set(null);
 
+          this.pendingPricing.set(null);
+
+          this.clearCouponState();
+
           this.pendingAddressToSave = null;
 
           this.saveAddressForLater.set(false);
@@ -931,6 +1229,10 @@ export class Checkout implements OnInit {
           // Definitive Inventory Rejection
           if (this.isInventoryConflict(error)) {
             this.pendingRequest.set(null);
+
+            this.pendingPricing.set(null);
+
+            this.invalidateCoupon();
 
             this.pendingAddressToSave = null;
 
@@ -949,9 +1251,23 @@ export class Checkout implements OnInit {
 
           // Definitive Request Rejection
           if (error instanceof HttpErrorResponse && [400, 409, 422].includes(error.status)) {
+            const hadCoupon = !!this.pendingRequest()?.couponCode;
+
             this.pendingRequest.set(null);
 
+            this.pendingPricing.set(null);
+
             this.pendingAddressToSave = null;
+
+            // A Definitive Rejection Requires Explicit Coupon Revalidation
+            // Or Removal Before The Customer Can Place A New Order.
+            if (hadCoupon) {
+              this.invalidateCoupon();
+
+              this.couponError.set(
+                'Please reapply or remove the coupon before placing your order.',
+              );
+            }
 
             this.shippingForm.enable();
 

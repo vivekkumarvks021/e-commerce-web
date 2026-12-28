@@ -1,21 +1,32 @@
-import { Component, DestroyRef, signal } from '@angular/core';
+import { Component, DestroyRef, signal, TemplateRef } from '@angular/core';
+
 import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
+
 import { ActivatedRoute, RouterLink } from '@angular/router';
+
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+
 import { MatIconModule } from '@angular/material/icon';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, catchError, combineLatest, finalize, of, switchMap, filter } from 'rxjs';
-import { OrderService } from '@features/orders/services/order';
-import { OrderResponse, OrderStatus } from '@features/orders/models/order.model';
-import { OrderTracking } from '@shared/components/order-tracking/order-tracking';
-import { TemplateRef } from '@angular/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
+
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { BehaviorSubject, catchError, combineLatest, finalize, of, switchMap, filter } from 'rxjs';
+
+import { OrderService } from '@features/orders/services/order';
+
+import { OrderResponse, OrderStatus } from '@features/orders/models/order.model';
+
+import { OrderTracking } from '@shared/components/order-tracking/order-tracking';
+
+import { OrderPriceSummary } from '@shared/components/order-price-summary/order-price-summary';
 
 type OrderDetailsModel = NonNullable<OrderResponse['order']>;
 
 @Component({
   selector: 'app-order-details',
+
   imports: [
     CurrencyPipe,
     DatePipe,
@@ -24,41 +35,62 @@ type OrderDetailsModel = NonNullable<OrderResponse['order']>;
     ReactiveFormsModule,
     MatIconModule,
     OrderTracking,
+    OrderPriceSummary,
     MatDialogModule,
     MatButtonModule,
   ],
+
   templateUrl: './order-details.html',
+
   styleUrl: './order-details.css',
 })
 export class OrderDetails {
+  // Order State
   readonly order = signal<OrderDetailsModel | null>(null);
+
   readonly isLoading = signal(true);
+
   readonly isUpdating = signal(false);
+
+  // Error & Success State
   readonly error = signal<string | null>(null);
+
   readonly updateError = signal<string | null>(null);
+
   readonly successMessage = signal<string | null>(null);
+
+  // Order Status Control
   readonly statusControl = new FormControl<OrderStatus | ''>('', {
     nonNullable: true,
   });
 
+  // Payment State
   readonly isConfirmingPayment = signal(false);
+
   readonly paymentError = signal<string | null>(null);
+
   readonly paymentMessage = signal<string | null>(null);
 
+  // Refresh Order
   private readonly refresh$ = new BehaviorSubject<void>(undefined);
+
+  // Shipment Form
   readonly shipmentForm = new FormGroup({
     courierName: new FormControl('', {
       nonNullable: true,
+
       validators: [Validators.required, Validators.minLength(2), Validators.maxLength(100)],
     }),
 
     trackingNumber: new FormControl('', {
       nonNullable: true,
+
       validators: [Validators.required, Validators.maxLength(150)],
     }),
 
     estimatedDeliveryDate: new FormControl('', {
       nonNullable: true,
+
       validators: [Validators.required],
     }),
   });
@@ -80,6 +112,7 @@ export class OrderDetails {
           const orderId = params.get('orderId');
 
           this.isLoading.set(true);
+
           this.error.set(null);
 
           if (!orderId) {
@@ -120,12 +153,14 @@ export class OrderDetails {
   // Update Order Status
   updateStatus(): void {
     const order = this.order();
+
     const status = this.statusControl.value;
 
     if (!order || !status || this.isUpdating() || !order.allowedNextStatuses?.includes(status)) {
       return;
     }
 
+    // Validate Shipment Information
     if (status === 'SHIPPED' && this.shipmentForm.invalid) {
       this.shipmentForm.markAllAsTouched();
 
@@ -135,7 +170,9 @@ export class OrderDetails {
     const shipment = status === 'SHIPPED' ? this.shipmentForm.getRawValue() : undefined;
 
     this.isUpdating.set(true);
+
     this.updateError.set(null);
+
     this.successMessage.set(null);
 
     this.orderService
@@ -168,6 +205,7 @@ export class OrderDetails {
       });
   }
 
+  // Open Payment Confirmation Dialog
   openPaymentDialog(template: TemplateRef<unknown>): void {
     const order = this.order();
 
@@ -176,11 +214,14 @@ export class OrderDetails {
     }
 
     this.paymentError.set(null);
+
     this.paymentMessage.set(null);
 
     const dialogRef = this.dialog.open(template, {
       width: '460px',
+
       maxWidth: '95vw',
+
       disableClose: true,
     });
 

@@ -1,13 +1,11 @@
-<section class="mx-auto max-w-4xl space-y-6 px-4 py-12">
-  <!-- Loading -->
+<section class="mx-auto max-w-5xl space-y-6 px-4 py-12">
+  <!-- Loading State -->
   @if (isLoading()) {
     <div class="rounded-2xl bg-white p-12 text-center">Loading order details...</div>
-  }
-
-  <!-- Error -->
-  @else if (error()) {
+  } @else if (error()) {
+    <!-- Error State -->
     <div class="rounded-2xl bg-white p-12 text-center">
-      <p class="text-red-600">
+      <p class="text-red-600" role="alert">
         {{ error() }}
       </p>
 
@@ -18,20 +16,26 @@
   } @else if (order(); as details) {
     <!-- Order Header -->
     <div class="overflow-hidden rounded-3xl bg-white shadow-lg">
-      <div class="bg-linear-to-br from-indigo-950 to-violet-600 p-10 text-center text-white">
-        @if (!isDetailsMode) {
+      <div class="bg-linear-to-br from-indigo-950 to-violet-600 p-8 text-center text-white sm:p-10">
+        @if (!isDetailsMode && details.status !== 'CANCELLED') {
           <div
             class="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-white"
           >
-            <mat-icon class="scale-150"> check_circle </mat-icon>
+            <mat-icon class="scale-150">check_circle</mat-icon>
           </div>
         }
 
         <h1 class="text-3xl font-bold">
-          {{ isDetailsMode ? 'Order Details' : 'Order Placed!' }}
+          {{
+            details.status === 'CANCELLED'
+              ? 'Order Cancelled'
+              : isDetailsMode
+                ? 'Order Details'
+                : 'Order Placed!'
+          }}
         </h1>
 
-        @if (!isDetailsMode) {
+        @if (!isDetailsMode && details.status !== 'CANCELLED') {
           <p class="mt-3 text-violet-100">Thank you for shopping with us.</p>
         }
 
@@ -40,159 +44,282 @@
         </p>
       </div>
 
-      <!-- Order Summary -->
-      <div class="space-y-5 p-6 sm:p-8">
+      <!-- Order Information -->
+      <div class="p-6 sm:p-8">
         <div class="grid grid-cols-2 gap-5 rounded-xl bg-slate-50 p-5">
+          <!-- Order Date -->
           <div>
             <p class="text-sm text-slate-500">Order Date</p>
 
-            <p class="mt-1 font-semibold">
+            <p class="mt-1 font-semibold text-slate-800">
               {{ details.createdAt | date: 'mediumDate' }}
             </p>
           </div>
 
+          <!-- Order Status -->
           <div>
             <p class="text-sm text-slate-500">Order Status</p>
 
-            <p class="mt-1 font-semibold text-violet-600">
+            <p
+              class="mt-1 font-semibold"
+              [class.text-red-600]="details.status === 'CANCELLED'"
+              [class.text-emerald-600]="details.status === 'DELIVERED'"
+              [class.text-violet-600]="
+                details.status !== 'CANCELLED' && details.status !== 'DELIVERED'
+              "
+            >
               {{ details.status.split('_').join(' ') | titlecase }}
             </p>
           </div>
 
+          <!-- Payment Method -->
           <div>
             <p class="text-sm text-slate-500">Payment Method</p>
 
-            <p class="mt-1 font-semibold">
+            <p class="mt-1 font-semibold text-slate-800">
               {{ details.paymentMethod === 'COD' ? 'Cash on Delivery' : details.paymentMethod }}
             </p>
           </div>
 
+          <!-- Payment Status -->
           <div>
-            <p class="text-sm text-slate-500">Payment Status</p>
+            <p class="mb-1 text-sm text-slate-500">Payment Status</p>
 
-            <p class="mt-1 font-semibold">
+            <span
+              class="inline-flex rounded-full px-3 py-1 text-xs font-semibold"
+              [class]="
+                details.paymentStatus === 'PAID'
+                  ? 'bg-emerald-100 text-emerald-700'
+                  : 'bg-amber-100 text-amber-700'
+              "
+            >
               {{ details.paymentStatus | titlecase }}
-            </p>
-          </div>
-
-          <div class="col-span-2 border-t border-slate-200 pt-4">
-            <p class="text-sm text-slate-500">Order Total</p>
-
-            <p class="mt-1 text-2xl font-bold text-indigo-950">
-              {{ details.totalInPaise / 100 | currency: 'INR' }}
-            </p>
+            </span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Order Tracking -->
-    @if (isDetailsMode) {
-      <app-order-tracking
-        id="order-tracking"
-        [status]="details.status"
-        [statusHistory]="details.statusHistory ?? []"
-        [shipment]="details.shipment ?? null"
-      />
+    <!-- Order Content -->
+    <div class="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
+      <!-- Left Section -->
+      <div class="min-w-0 space-y-6">
+        <!-- Order Tracking -->
+        @if (isDetailsMode) {
+          <app-order-tracking
+            id="order-tracking"
+            [status]="details.status"
+            [statusHistory]="details.statusHistory ?? []"
+            [shipment]="details.shipment ?? null"
+          />
+        }
 
-      <!-- Ordered Products -->
-      <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <h2
-          class="flex items-center gap-3 border-b border-slate-200 p-5 text-lg font-bold text-indigo-950"
-        >
-          <mat-icon class="text-violet-600"> inventory_2 </mat-icon>
+        <!-- Ordered Products -->
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <h2
+            class="flex items-center gap-3 border-b border-slate-200 p-5 text-lg font-bold text-indigo-950"
+          >
+            <mat-icon class="text-violet-600">inventory_2</mat-icon>
 
-          Ordered Products
-        </h2>
+            Ordered Products
 
-        <div class="divide-y divide-slate-100">
-          @for (item of details.items; track item.productId) {
-            <div class="flex flex-wrap items-center justify-between gap-4 p-5">
-              <div class="flex items-center gap-4">
-                <div
-                  class="flex h-14 w-14 items-center justify-center rounded-xl bg-violet-50 text-violet-600"
-                >
-                  <mat-icon>inventory_2</mat-icon>
+            <span class="ml-auto text-sm font-normal text-slate-500">
+              {{ details.items.length }} products
+            </span>
+          </h2>
+
+          <div class="divide-y divide-slate-100">
+            @for (item of details.items; track item.productId) {
+              <div class="flex items-center justify-between gap-4 p-5">
+                <!-- Product Information -->
+                <div class="flex min-w-0 flex-1 items-center gap-4">
+                  <div
+                    class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600"
+                  >
+                    <mat-icon>inventory_2</mat-icon>
+                  </div>
+
+                  <div class="min-w-0">
+                    <!-- Product Title -->
+                    <a
+                      [routerLink]="['/products', item.productId]"
+                      class="font-semibold text-indigo-950 hover:text-violet-600"
+                    >
+                      {{ item.title }}
+                    </a>
+
+                    <!-- Quantity And Unit Price -->
+                    <p class="mt-1 text-sm text-slate-500">
+                      Qty: {{ item.quantity }} ×
+                      {{ item.unitPriceInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+                    </p>
+
+                    <!-- Unit MRP -->
+                    @if (
+                      item.unitMrpInPaise != null && item.unitMrpInPaise > item.unitPriceInPaise
+                    ) {
+                      <p class="mt-1 text-xs text-slate-400">
+                        MRP:
+
+                        <span class="line-through">
+                          {{ item.unitMrpInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+                        </span>
+
+                        / unit
+                      </p>
+                    }
+                  </div>
                 </div>
 
-                <div>
-                  <p class="font-semibold text-indigo-950">
-                    {{ item.title }}
+                <!-- Product Total -->
+                <div class="shrink-0 text-right">
+                  <p class="font-bold tabular-nums text-violet-700">
+                    {{ item.totalInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
                   </p>
 
-                  <p class="mt-1 text-sm text-slate-500">Quantity: {{ item.quantity }}</p>
+                  <!-- Original Product Total -->
+                  @if (item.mrpTotalInPaise != null && item.mrpTotalInPaise > item.totalInPaise) {
+                    <p class="mt-1 text-xs tabular-nums text-slate-400 line-through">
+                      {{ item.mrpTotalInPaise / 100 | currency: 'INR' : 'symbol' : '1.0-2' }}
+                    </p>
+
+                    <p class="mt-1 text-xs font-medium text-emerald-600">
+                      Saved
+                      {{
+                        (item.mrpTotalInPaise - item.totalInPaise) / 100
+                          | currency: 'INR' : 'symbol' : '1.0-2'
+                      }}
+                    </p>
+                  }
                 </div>
               </div>
+            }
+          </div>
+        </div>
 
-              <p class="font-bold text-violet-700">
-                {{ item.totalInPaise / 100 | currency: 'INR' }}
+        <!-- Shipping Address -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 class="mb-5 flex items-center gap-3 text-lg font-bold text-indigo-950">
+            <mat-icon class="text-violet-600">location_on</mat-icon>
+
+            Shipping Address
+          </h2>
+
+          <div class="space-y-2 rounded-xl bg-slate-50 p-5">
+            <p class="font-bold text-slate-800">
+              {{ details.shippingAddress.fullName }}
+            </p>
+
+            <p class="text-slate-600">
+              {{ details.shippingAddress.addressLine1 }}
+            </p>
+
+            @if (details.shippingAddress.addressLine2) {
+              <p class="text-slate-600">
+                {{ details.shippingAddress.addressLine2 }}
+              </p>
+            }
+
+            <p class="text-slate-600">
+              {{ details.shippingAddress.city }}, {{ details.shippingAddress.state }} -
+              {{ details.shippingAddress.pinCode }}
+            </p>
+
+            <p class="text-slate-600">
+              {{ details.shippingAddress.country }}
+            </p>
+
+            <div class="mt-3 flex items-center gap-2 text-slate-700">
+              <mat-icon>call</mat-icon>
+
+              {{ details.shippingAddress.mobile }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Section -->
+      <aside class="space-y-6 lg:sticky lg:top-44">
+        <!-- Price Summary -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h2 class="mb-6 flex items-center gap-3 text-lg font-bold text-indigo-950">
+            <mat-icon class="text-violet-600">receipt_long</mat-icon>
+
+            Price Details
+          </h2>
+
+          <!-- Shared Price Summary Component -->
+          <app-order-price-summary
+            [order]="details"
+            [totalLabel]="details.status === 'CANCELLED' ? 'Original Order Total' : 'Total Amount'"
+          />
+
+          <!-- Cash On Delivery Information -->
+          @if (
+            details.paymentMethod === 'COD' &&
+            details.paymentStatus === 'PENDING' &&
+            details.status !== 'CANCELLED' &&
+            details.status !== 'DELIVERED'
+          ) {
+            <div
+              class="mt-5 flex items-start gap-3 rounded-xl border border-violet-100 bg-violet-50 p-4"
+            >
+              <mat-icon class="shrink-0 text-violet-600"> payments </mat-icon>
+
+              <div>
+                <p class="text-sm font-semibold text-violet-800">Cash on Delivery</p>
+
+                <p class="mt-1 text-xs leading-relaxed text-violet-600">
+                  Pay when your order is delivered.
+                </p>
+              </div>
+            </div>
+          }
+
+          <!-- Payment Completed -->
+          @if (details.paymentStatus === 'PAID') {
+            <div class="mt-5 flex items-center gap-2 rounded-xl bg-emerald-50 p-4 text-emerald-700">
+              <mat-icon>verified</mat-icon>
+
+              <span class="text-sm font-semibold"> Payment completed </span>
+            </div>
+          }
+
+          <!-- Cancelled Order -->
+          @if (details.status === 'CANCELLED') {
+            <div class="mt-5 flex items-start gap-2 rounded-xl bg-red-50 p-4 text-red-600">
+              <mat-icon class="shrink-0">info_outline</mat-icon>
+
+              <p class="text-sm">
+                This order has been cancelled. The amount shown is the original order total.
               </p>
             </div>
           }
         </div>
-      </div>
+      </aside>
+    </div>
 
-      <!-- Shipping Address -->
-      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 class="mb-5 flex items-center gap-3 text-lg font-bold text-indigo-950">
-          <mat-icon class="text-violet-600"> location_on </mat-icon>
+    <!-- Cancellation Success -->
+    @if (cancellationMessage()) {
+      <div
+        role="status"
+        class="flex items-center gap-3 rounded-xl bg-emerald-50 p-4 text-emerald-700"
+      >
+        <mat-icon>check_circle</mat-icon>
 
-          Shipping Address
-        </h2>
-
-        <div class="space-y-2 rounded-xl bg-slate-50 p-5">
-          <p class="font-bold text-slate-800">
-            {{ details.shippingAddress.fullName }}
-          </p>
-
-          <p class="text-slate-600">
-            {{ details.shippingAddress.addressLine1 }}
-          </p>
-
-          @if (details.shippingAddress.addressLine2) {
-            <p class="text-slate-600">
-              {{ details.shippingAddress.addressLine2 }}
-            </p>
-          }
-
-          <p class="text-slate-600">
-            {{ details.shippingAddress.city }}, {{ details.shippingAddress.state }} -
-            {{ details.shippingAddress.pinCode }}
-          </p>
-
-          <p class="text-slate-600">
-            {{ details.shippingAddress.country }}
-          </p>
-
-          <div class="mt-3 flex items-center gap-2 text-slate-700">
-            <mat-icon>call</mat-icon>
-
-            {{ details.shippingAddress.mobile }}
-          </div>
-        </div>
+        {{ cancellationMessage() }}
       </div>
     }
 
-    <!-- Bottom Actions -->
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <a
-        routerLink="/orders"
-        class="flex items-center justify-center gap-2 rounded-xl border border-violet-600 px-6 py-4 font-bold text-violet-600 hover:bg-violet-50"
-      >
-        <mat-icon>receipt_long</mat-icon>
+    <!-- Cancellation Error -->
+    @if (cancellationError()) {
+      <div role="alert" class="flex items-center gap-3 rounded-xl bg-red-50 p-4 text-red-600">
+        <mat-icon>error_outline</mat-icon>
 
-        {{ isDetailsMode ? 'Back to My Orders' : 'View My Orders' }}
-      </a>
+        {{ cancellationError() }}
+      </div>
+    }
 
-      <a
-        routerLink="/products"
-        class="flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-4 font-bold text-indigo-950 hover:bg-amber-500"
-      >
-        Continue Shopping
-
-        <mat-icon>arrow_forward</mat-icon>
-      </a>
-    </div>
     <!-- Cancel Order -->
     @if (isDetailsMode && details.canCancel) {
       <div class="rounded-2xl border border-red-100 bg-white p-6 shadow-sm">
@@ -209,7 +336,7 @@
             type="button"
             (click)="openCancelDialog(cancelOrderDialog)"
             [disabled]="isCancelling()"
-            class="flex items-center gap-2 rounded-xl border border-red-500 px-5 py-3 font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+            class="flex items-center gap-2 rounded-xl border border-red-500 px-5 py-3 font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <mat-icon>cancel</mat-icon>
 
@@ -219,26 +346,30 @@
       </div>
     }
 
-    <!-- Cancellation Success -->
-    @if (cancellationMessage()) {
-      <div class="flex items-center gap-3 rounded-xl bg-emerald-50 p-4 text-emerald-700">
-        <mat-icon>check_circle</mat-icon>
+    <!-- Bottom Actions -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <a
+        routerLink="/orders"
+        class="flex items-center justify-center gap-2 rounded-xl border border-violet-600 px-6 py-4 font-bold text-violet-600 transition hover:bg-violet-50"
+      >
+        <mat-icon>receipt_long</mat-icon>
 
-        {{ cancellationMessage() }}
-      </div>
-    }
+        {{ isDetailsMode ? 'Back to My Orders' : 'View My Orders' }}
+      </a>
 
-    <!-- Cancellation Error -->
-    @if (cancellationError()) {
-      <div class="flex items-center gap-3 rounded-xl bg-red-50 p-4 text-red-600">
-        <mat-icon>error_outline</mat-icon>
+      <a
+        routerLink="/products"
+        class="flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-6 py-4 font-bold text-indigo-950 transition hover:bg-amber-500"
+      >
+        Continue Shopping
 
-        {{ cancellationError() }}
-      </div>
-    }
+        <mat-icon>arrow_forward</mat-icon>
+      </a>
+    </div>
   }
 </section>
 
+<!-- Cancel Order Confirmation Dialog -->
 <ng-template #cancelOrderDialog>
   <h2 mat-dialog-title>
     <div class="flex items-center gap-3">

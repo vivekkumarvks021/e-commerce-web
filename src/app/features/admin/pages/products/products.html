@@ -68,7 +68,7 @@
         type="button"
         aria-label="Refresh products"
         title="Refresh products"
-        [disabled]="isLoading()"
+        [disabled]="isLoading() || !!statusUpdatingId()"
         (click)="loadProducts()"
         class="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-50"
       >
@@ -103,14 +103,12 @@
         <select
           aria-label="Filter by product status"
           [value]="statusFilter()"
-          [disabled]="isLoading() || !!deletingId()"
+          [disabled]="isLoading() || !!statusUpdatingId()"
           (change)="onStatusChange($event)"
           class="min-h-12 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 outline-none focus:border-violet-400 disabled:opacity-50"
         >
           <option value="active">Active Products</option>
-
           <option value="inactive">Inactive Products</option>
-
           <option value="all">All Products</option>
         </select>
 
@@ -123,11 +121,8 @@
           class="min-h-12 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-600 outline-none focus:border-violet-400 disabled:opacity-50"
         >
           <option value="all">All Stock</option>
-
           <option value="in-stock">In Stock</option>
-
           <option value="low-stock">Low Stock</option>
-
           <option value="out-of-stock">Out of Stock</option>
         </select>
 
@@ -162,9 +157,8 @@
           </div>
         }
       </div>
-
-      <!-- Error State -->
     } @else if (error()) {
+      <!-- Error State -->
       <div class="flex flex-col items-center gap-3 p-12 text-center">
         <div class="flex h-16 w-16 items-center justify-center rounded-full bg-red-50 text-red-500">
           <mat-icon>error_outline</mat-icon>
@@ -184,9 +178,8 @@
           Try Again
         </button>
       </div>
-
-      <!-- Empty State -->
     } @else if (!filteredProducts().length) {
+      <!-- Empty State -->
       <div class="flex flex-col items-center gap-3 p-12 text-center">
         <div
           class="flex h-20 w-20 items-center justify-center rounded-3xl bg-violet-50 text-violet-400"
@@ -221,9 +214,8 @@
           </a>
         }
       </div>
-
-      <!-- Product Table -->
     } @else {
+      <!-- Product Table -->
       <div class="overflow-x-auto">
         <table class="w-full min-w-[760px] text-left">
           <!-- Table Columns -->
@@ -320,12 +312,14 @@
                 <!-- Product Actions -->
                 <td class="px-5 py-4">
                   <div class="flex items-center justify-end gap-3">
-                    <!-- Primary Action -->
+                    <!-- Adjust Stock -->
+                    <!-- Adjust Stock -->
                     <button
                       type="button"
-                      (click)="openStockDialog(product, adjustStockDialog)"
+                      (click)="openStockDialog(product)"
+                      [disabled]="!!statusUpdatingId()"
                       [attr.aria-label]="'Adjust stock for ' + product.title"
-                      class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-violet-200 bg-violet-50/50 px-3 py-2 text-sm font-semibold text-violet-700 transition-colors hover:bg-violet-100"
+                      class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-violet-200 bg-violet-50/50 px-3 py-2 text-sm font-semibold text-violet-700 transition-colors hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <mat-icon class="scale-90"> inventory_2 </mat-icon>
 
@@ -336,15 +330,20 @@
                     <button
                       type="button"
                       [matMenuTriggerFor]="productMenu"
+                      [disabled]="!!statusUpdatingId()"
                       [attr.aria-label]="'More actions for ' + product.title"
                       title="More actions"
-                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100"
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <mat-icon>more_vert</mat-icon>
+                      <mat-icon [class.animate-spin]="statusUpdatingId() === product.productId">
+                        {{ statusUpdatingId() === product.productId ? 'sync' : 'more_vert' }}
+                      </mat-icon>
                     </button>
 
                     <!-- Action Dropdown -->
+                    <!-- Action Dropdown -->
                     <mat-menu #productMenu="matMenu">
+                      <!-- Edit Product -->
                       <a
                         mat-menu-item
                         [routerLink]="['/admin/products', product.productId, 'edit']"
@@ -354,6 +353,7 @@
                         <span>Edit Product</span>
                       </a>
 
+                      <!-- Stock History -->
                       <a
                         mat-menu-item
                         [routerLink]="['/admin/products', product.productId, 'stock-history']"
@@ -363,18 +363,31 @@
                         <span>Stock History</span>
                       </a>
 
-                      @if (product.isActive) {
-                        <div class="mx-3 border-t border-slate-100"></div>
+                      <div class="mx-3 border-t border-slate-100"></div>
 
+                      @if (product.isActive) {
+                        <!-- Deactivate Product -->
                         <button
                           type="button"
                           mat-menu-item
-                          [disabled]="!!deletingId()"
-                          (click)="deleteProduct(product)"
+                          [disabled]="!!statusUpdatingId()"
+                          (click)="openProductStatusDialog(product, productStatusDialog, false)"
                         >
                           <mat-icon class="text-red-600"> block </mat-icon>
 
                           <span class="font-medium text-red-600"> Deactivate </span>
+                        </button>
+                      } @else {
+                        <!-- Activate Product -->
+                        <button
+                          type="button"
+                          mat-menu-item
+                          [disabled]="!!statusUpdatingId()"
+                          (click)="openProductStatusDialog(product, productStatusDialog, true)"
+                        >
+                          <mat-icon class="text-emerald-600"> check_circle </mat-icon>
+
+                          <span class="font-medium text-emerald-600"> Activate Product </span>
                         </button>
                       }
                     </mat-menu>
@@ -401,198 +414,120 @@
   </div>
 </section>
 
-<!-- 
-  Keep your existing:
-  <ng-template #adjustStockDialog>
-    ...
-  </ng-template>
--->
-
-<!-- Adjust Stock Dialog -->
-<ng-template #adjustStockDialog>
-  @if (selectedProduct(); as product) {
-    <h2 mat-dialog-title class="font-bold text-indigo-950">Adjust Stock</h2>
-
-    <mat-dialog-content>
-      <div class="space-y-5">
-        <!-- Product Details -->
-        <div class="flex items-center gap-4 rounded-xl bg-slate-50 p-4">
-          <img
-            [src]="getImageUrl(product.productImage)"
-            [alt]="product.title"
-            class="h-16 w-16 rounded-xl bg-white object-contain"
-          />
-
-          <div class="min-w-0">
-            <p class="truncate font-bold text-indigo-950">
-              {{ product.title }}
-            </p>
-
-            <p class="text-sm capitalize text-slate-500">
-              {{ product.category }}
-            </p>
-          </div>
-        </div>
-
-        <!-- Available Stock -->
-        <div class="rounded-2xl bg-linear-to-r from-indigo-900 to-violet-600 p-5 text-white">
-          <p class="text-sm text-violet-100">Current Available Stock</p>
-
-          <p class="mt-2 text-3xl font-bold">
-            {{ product.stockQuantity }}
-
-            <span class="text-sm font-medium"> units </span>
-          </p>
-        </div>
-
-        <!-- Adjustment Type -->
-        <div>
-          <p class="mb-2 text-sm font-semibold text-slate-700">Adjustment Type</p>
-
-          <div class="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              [disabled]="isAdjustmentLocked()"
-              (click)="changeAdjustmentType('INCREASE')"
-              [class.border-emerald-500]="adjustmentType() === 'INCREASE'"
-              [class.bg-emerald-50]="adjustmentType() === 'INCREASE'"
-              class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 p-3 text-sm font-semibold text-emerald-700 disabled:opacity-60"
-            >
-              <mat-icon>add_circle_outline</mat-icon>
-
-              Increase
-            </button>
-
-            <button
-              type="button"
-              [disabled]="isAdjustmentLocked()"
-              (click)="changeAdjustmentType('DECREASE')"
-              [class.border-red-500]="adjustmentType() === 'DECREASE'"
-              [class.bg-red-50]="adjustmentType() === 'DECREASE'"
-              class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 p-3 text-sm font-semibold text-red-700 disabled:opacity-60"
-            >
-              <mat-icon>remove_circle_outline</mat-icon>
-
-              Decrease
-            </button>
-          </div>
-        </div>
-
-        <!-- Adjustment Quantity -->
-        <div>
-          <label for="adjustment-quantity" class="mb-2 block text-sm font-semibold text-slate-700">
-            Quantity
-          </label>
-
-          <input
-            id="adjustment-quantity"
-            type="number"
-            min="1"
-            step="1"
-            [value]="adjustmentQuantity() ?? ''"
-            [disabled]="isAdjustmentLocked()"
-            (input)="onQuantityChange($event)"
-            placeholder="Enter quantity"
-            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-violet-500 disabled:opacity-60"
-          />
-
-          @if (adjustment() === null) {
-            <p class="mt-2 text-xs text-red-600">Enter a positive whole number.</p>
-          } @else if (stockAfter() === null) {
-            <p class="mt-2 text-xs text-red-600">Adjustment exceeds the valid stock limit.</p>
-          }
-        </div>
-
-        <!-- Adjustment Reason -->
-        <div>
-          <label for="adjustment-reason" class="mb-2 block text-sm font-semibold text-slate-700">
-            Reason
-          </label>
-
-          <select
-            id="adjustment-reason"
-            [value]="adjustmentReason()"
-            [disabled]="isAdjustmentLocked()"
-            (change)="onReasonChange($event)"
-            class="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 outline-none focus:border-violet-500 disabled:opacity-60"
-          >
-            @for (reason of adjustmentReasons(); track reason.value) {
-              <option [value]="reason.value">
-                {{ reason.label }}
-              </option>
-            }
-          </select>
-        </div>
-
-        <!-- Stock Preview -->
-        <div class="space-y-3 rounded-xl border border-violet-100 bg-violet-50 p-4">
-          <div class="flex justify-between gap-3">
-            <span class="text-sm text-slate-600"> Stock Adjustment </span>
-
-            <span
-              [class.text-emerald-600]="adjustmentType() === 'INCREASE'"
-              [class.text-red-600]="adjustmentType() === 'DECREASE'"
-              class="font-bold"
-            >
-              @if (adjustment() !== null) {
-                {{ adjustmentType() === 'INCREASE' ? '+' : '' }}{{ adjustment() }}
-              } @else {
-                —
-              }
-            </span>
-          </div>
-
-          <div class="flex items-center justify-between gap-3 border-t border-violet-200 pt-3">
-            <span class="font-semibold text-indigo-950"> Estimated New Stock </span>
-
-            <span class="text-2xl font-bold text-violet-700">
-              {{ stockAfter() ?? '—' }}
-            </span>
-          </div>
-        </div>
-
-        <!-- API Error -->
-        @if (stockError()) {
-          <div role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-            {{ stockError() }}
-          </div>
-        }
-
-        <!-- Pending Request Warning -->
-        @if (pendingAdjustment() && !isUpdatingStock()) {
-          <p class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-            The previous request may have been processed. Retry the same adjustment before making
-            another change.
-          </p>
-        }
+<!-- Product Status Confirmation Dialog -->
+<ng-template #productStatusDialog let-data>
+  <h2 mat-dialog-title>
+    <div class="flex items-center gap-4">
+      <!-- Status Icon -->
+      <div
+        [class.bg-emerald-100]="data.activate"
+        [class.text-emerald-600]="data.activate"
+        [class.bg-red-100]="!data.activate"
+        [class.text-red-600]="!data.activate"
+        class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl"
+      >
+        <mat-icon class="scale-125">
+          {{ data.activate ? 'check_circle_outline' : 'block' }}
+        </mat-icon>
       </div>
-    </mat-dialog-content>
 
-    <!-- Dialog Actions -->
-    <mat-dialog-actions align="end">
+      <div>
+        <p class="text-xl font-bold text-indigo-950">
+          {{ data.activate ? 'Activate Product?' : 'Deactivate Product?' }}
+        </p>
+
+        <p class="mt-1 text-xs font-normal text-slate-500">Update product availability</p>
+      </div>
+    </div>
+  </h2>
+
+  <mat-dialog-content>
+    <div class="space-y-5">
+      <!-- Product Information -->
+      <div class="flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <img
+          [src]="getImageUrl(data.product.productImage)"
+          [alt]="data.product.title"
+          class="h-16 w-16 shrink-0 rounded-lg bg-white object-contain"
+        />
+
+        <div class="min-w-0 flex-1">
+          <p class="font-bold text-indigo-950">
+            {{ data.product.title }}
+          </p>
+
+          <p class="mt-1 text-sm capitalize text-slate-500">
+            {{ data.product.category }}
+          </p>
+
+          <p class="mt-2 text-xs font-medium text-slate-600">
+            Current stock: {{ data.product.stockQuantity }} units
+          </p>
+        </div>
+      </div>
+
+      <!-- Confirmation Message -->
+      <p class="text-sm leading-relaxed text-slate-600">
+        @if (data.activate) {
+          This product will become visible in your store again. Customers can purchase it when stock
+          is available.
+        } @else {
+          This product will be hidden from your store. Customers will no longer be able to purchase
+          it.
+        }
+      </p>
+
+      <!-- Stock Warning -->
+      @if (data.activate && data.product.stockQuantity === 0) {
+        <div class="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <mat-icon class="shrink-0 text-amber-600"> warning_amber </mat-icon>
+
+          <p class="text-sm text-amber-800">
+            This product currently has zero stock. It will appear as Out of Stock until inventory is
+            replenished.
+          </p>
+        </div>
+      }
+
+      <!-- Inventory Information -->
+      <div class="flex items-start gap-3 rounded-xl bg-violet-50 p-4">
+        <mat-icon class="shrink-0 text-violet-600"> info_outline </mat-icon>
+
+        <p class="text-xs leading-relaxed text-violet-700">
+          Existing stock quantity and inventory history will remain unchanged.
+        </p>
+      </div>
+    </div>
+  </mat-dialog-content>
+
+  <!-- Confirmation Actions -->
+  <mat-dialog-actions align="end">
+    <div class="flex w-full justify-end gap-3 px-3 pb-3">
+      <!-- Cancel -->
       <button
         type="button"
-        (click)="closeStockDialog()"
-        [disabled]="isAdjustmentLocked()"
-        class="rounded-xl border border-slate-200 px-5 py-3 font-semibold text-slate-600 disabled:opacity-50"
+        [mat-dialog-close]="false"
+        class="rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-100"
       >
         Cancel
       </button>
 
+      <!-- Confirm -->
       <button
         type="button"
-        (click)="updateStock()"
-        [disabled]="!canUpdateStock()"
-        class="ml-3 rounded-xl bg-linear-to-r from-indigo-600 to-violet-600 px-6 py-3 font-semibold text-white disabled:opacity-50"
+        [mat-dialog-close]="true"
+        [class.bg-emerald-600]="data.activate"
+        [class.hover:bg-emerald-700]="data.activate"
+        [class.bg-red-600]="!data.activate"
+        [class.hover:bg-red-700]="!data.activate"
+        class="flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors"
       >
-        @if (isUpdatingStock()) {
-          Updating...
-        } @else if (pendingAdjustment()) {
-          Retry Adjustment
-        } @else {
-          Update Stock
-        }
+        <mat-icon>
+          {{ data.activate ? 'check_circle' : 'block' }}
+        </mat-icon>
+
+        {{ data.activate ? 'Activate Product' : 'Deactivate Product' }}
       </button>
-    </mat-dialog-actions>
-  }
+    </div>
+  </mat-dialog-actions>
 </ng-template>

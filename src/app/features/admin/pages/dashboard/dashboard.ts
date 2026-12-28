@@ -6,21 +6,49 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { inject } from '@angular/core';
 
+import { MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+
+import {
+  StockAdjustmentDialog,
+  StockAdjustmentDialogData,
+} from '../../components/stock-adjustment-dialog/stock-adjustment-dialog';
 import { CurrencyPipe, DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
+
 import { MatIconModule } from '@angular/material/icon';
 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import { DashboardService } from '../../services/dashboard';
+
 import { DashboardAnalytics } from '../../models/dashboard.model';
+
+import type { StockMovementType } from '@features/products/models/product.model';
+
+import { getProductImageUrl } from '@features/products/utils/product-image.util';
+
+// Inventory Card Stock Filter
+type DashboardStockFilter = 'all' | 'in-stock' | 'low-stock' | 'out-of-stock';
+
+// Inventory Summary Card
+interface DashboardInventoryCard {
+  label: string;
+  value: number;
+  icon: string;
+  iconClass: string;
+  cardClass: string;
+  valueClass: string;
+  stockFilter: DashboardStockFilter;
+}
 
 @Component({
   selector: 'app-dashboard',
 
-  imports: [CurrencyPipe, DatePipe, RouterLink, MatIconModule],
+  imports: [CurrencyPipe, DatePipe, RouterLink, MatIconModule, MatDialogModule],
 
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
@@ -29,10 +57,14 @@ import { DashboardAnalytics } from '../../models/dashboard.model';
 })
 export class Dashboard implements OnInit {
   readonly dashboard = signal<DashboardAnalytics | null>(null);
+  private readonly dialog = inject(MatDialog);
 
+  private stockDialogRef: MatDialogRef<StockAdjustmentDialog, boolean> | null = null;
   readonly isLoading = signal(false);
 
   readonly error = signal<string | null>(null);
+
+  private readonly failedImages = signal<string[]>([]);
 
   private readonly statusColors: Record<string, string> = {
     PLACED: '#d97706',
@@ -44,12 +76,19 @@ export class Dashboard implements OnInit {
     CANCELLED: '#dc2626',
   };
 
+  private readonly movementLabels: Record<StockMovementType, string> = {
+    INITIAL_STOCK: 'Initial Stock',
+    ADMIN_ADJUSTMENT: 'Stock Adjustment',
+    ORDER_PLACED: 'Order Placed',
+    ORDER_CANCELLED: 'Order Cancelled',
+  };
+
   constructor(
     private readonly dashboardService: DashboardService,
     private readonly destroyRef: DestroyRef,
   ) {}
 
-  // Summary Cards
+  // Dashboard Summary Cards
   readonly summaryCards = computed(() => {
     const summary = this.dashboard()?.summary;
 
@@ -117,6 +156,63 @@ export class Dashboard implements OnInit {
     ];
   });
 
+  // Inventory Analytics
+  readonly inventory = computed(() => this.dashboard()?.inventory ?? null);
+
+  // Inventory Summary Cards With Navigation Filters
+  readonly inventoryCards = computed<DashboardInventoryCard[]>(() => {
+    const summary = this.inventory()?.summary;
+
+    if (!summary) {
+      return [];
+    }
+
+    return [
+      {
+        label: 'Active Products',
+        value: summary.activeProducts,
+        icon: 'inventory_2',
+        iconClass: 'bg-violet-100 text-violet-600',
+        cardClass: 'border-violet-100 bg-violet-50/50',
+        valueClass: 'text-violet-800',
+        stockFilter: 'all',
+      },
+      {
+        label: 'Healthy Stock',
+        value: summary.inStockProducts,
+        icon: 'check_circle',
+        iconClass: 'bg-emerald-100 text-emerald-600',
+        cardClass: 'border-emerald-100 bg-emerald-50/50',
+        valueClass: 'text-emerald-700',
+        stockFilter: 'in-stock',
+      },
+      {
+        label: 'Low Stock',
+        value: summary.lowStockProducts,
+        icon: 'warning_amber',
+        iconClass: 'bg-amber-100 text-amber-600',
+        cardClass: 'border-amber-200 bg-amber-50/50',
+        valueClass: 'text-amber-700',
+        stockFilter: 'low-stock',
+      },
+      {
+        label: 'Out of Stock',
+        value: summary.outOfStockProducts,
+        icon: 'remove_shopping_cart',
+        iconClass: 'bg-red-100 text-red-600',
+        cardClass: 'border-red-100 bg-red-50/50',
+        valueClass: 'text-red-700',
+        stockFilter: 'out-of-stock',
+      },
+    ];
+  });
+
+  // Stock Alerts
+  readonly stockAlerts = computed(() => this.inventory()?.alerts ?? []);
+
+  // Recent Stock Movements
+  readonly recentStockMovements = computed(() => this.inventory()?.recentMovements ?? []);
+
   // Maximum Revenue For Bar Chart
   readonly maxRevenue = computed(() =>
     Math.max(1, ...(this.dashboard()?.dailyRevenue ?? []).map((item) => item.revenueInPaise)),
@@ -131,7 +227,9 @@ export class Dashboard implements OnInit {
   readonly statusLegend = computed(() =>
     (this.dashboard()?.ordersByStatus ?? []).map((item) => ({
       ...item,
+
       label: this.formatStatus(item.status),
+
       color: this.getStatusColor(item.status),
     })),
   );
@@ -190,10 +288,12 @@ export class Dashboard implements OnInit {
       .subscribe({
         next: (dashboard) => {
           this.dashboard.set(dashboard);
+
+          this.failedImages.set([]);
         },
 
-        error: (error) => {
-          this.error.set(error?.error?.message || error?.message || 'Unable to load dashboard.');
+        error: (error: unknown) => {
+          this.error.set(this.getErrorMessage(error, 'Unable to load dashboard.'));
         },
       });
   }
@@ -203,10 +303,12 @@ export class Dashboard implements OnInit {
     return (revenueInPaise / this.maxRevenue()) * 100;
   }
 
+  // Order Status Color
   getStatusColor(status?: string | null): string {
     return this.statusColors[status ?? ''] || '#64748b';
   }
 
+  // Format Status
   formatStatus(status?: string | null): string {
     if (!status) {
       return 'Unknown';
@@ -216,5 +318,73 @@ export class Dashboard implements OnInit {
       .toLowerCase()
       .replace(/_/g, ' ')
       .replace(/\b\w/g, (char) => char.toUpperCase());
+  }
+
+  // Stock Movement Label
+  getMovementLabel(movementType: StockMovementType): string {
+    return this.movementLabels[movementType] ?? this.formatStatus(movementType);
+  }
+
+  // Product Image URL
+  getImageUrl(image?: string): string {
+    return getProductImageUrl(image);
+  }
+
+  // Check Product Image Visibility
+  showImage(imageUrl: string): boolean {
+    return !!imageUrl && !this.failedImages().includes(imageUrl);
+  }
+
+  // Handle Image Loading Error
+  onImageError(imageUrl: string): void {
+    this.failedImages.update((images) =>
+      images.includes(imageUrl) ? images : [...images, imageUrl],
+    );
+  }
+
+  // Handle API Errors
+  private getErrorMessage(error: unknown, fallback: string): string {
+    if (error instanceof HttpErrorResponse && typeof error.error?.message === 'string') {
+      return error.error.message;
+    }
+
+    return error instanceof Error ? error.message : fallback;
+  }
+
+  // Open Restock Dialog Directly From Dashboard
+  openRestockDialog(productId: string): void {
+    if (this.stockDialogRef || this.isLoading()) {
+      return;
+    }
+
+    const dialogRef = this.dialog.open<StockAdjustmentDialog, StockAdjustmentDialogData, boolean>(
+      StockAdjustmentDialog,
+      {
+        width: '520px',
+
+        maxWidth: '95vw',
+
+        disableClose: true,
+
+        data: {
+          productId,
+
+          activeOnly: true,
+        },
+      },
+    );
+
+    this.stockDialogRef = dialogRef;
+
+    dialogRef
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((updated) => {
+        this.stockDialogRef = null;
+
+        if (updated === true) {
+          this.loadDashboard();
+        }
+      });
   }
 }

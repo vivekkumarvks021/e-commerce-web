@@ -10,7 +10,8 @@ import {
 
 import { CurrencyPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { RouterLink } from '@angular/router';
+
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
@@ -27,17 +28,14 @@ import { finalize } from 'rxjs';
 
 import { environment } from '@env/environment';
 
-import {
-  Product,
-  ProductStatusFilter,
-  StockAdjustmentRequest,
-  StockAdjustmentReason,
-  StockAdjustmentType,
-} from '@features/products/models/product.model';
-
-import { ProductService } from '@features/products/services/product';
+import { Product, ProductStatusFilter } from '@features/products/models/product.model';
 
 import { AdminProductService } from '../../services/admin-product';
+
+import {
+  StockAdjustmentDialog,
+  StockAdjustmentDialogData,
+} from '@features/admin/components/stock-adjustment-dialog/stock-adjustment-dialog';
 
 // Stock Availability Filter
 type StockFilter = 'all' | 'in-stock' | 'low-stock' | 'out-of-stock';
@@ -53,6 +51,7 @@ interface InventorySummaryCard {
 
 @Component({
   selector: 'app-products',
+
   imports: [
     RouterLink,
     CurrencyPipe,
@@ -62,16 +61,21 @@ interface InventorySummaryCard {
     MatDialogModule,
     MatMenuModule,
   ],
+
   templateUrl: './products.html',
 })
 export class Products implements OnInit {
   private readonly productService = inject(AdminProductService);
 
-  private readonly inventoryService = inject(ProductService);
-
   private readonly snackBar = inject(MatSnackBar);
+
   private readonly destroyRef = inject(DestroyRef);
+
   private readonly dialog = inject(MatDialog);
+
+  private readonly route = inject(ActivatedRoute);
+
+  private readonly router = inject(Router);
 
   // Product State
   readonly products = signal<Product[]>([]);
@@ -80,7 +84,7 @@ export class Products implements OnInit {
 
   readonly error = signal<string | null>(null);
 
-  readonly deletingId = signal<string | null>(null);
+  readonly statusUpdatingId = signal<string | null>(null);
 
   // Search & Filters
   readonly search = signal('');
@@ -96,6 +100,11 @@ export class Products implements OnInit {
 
   // Inventory Configuration
   readonly lowStockThreshold = 5;
+
+  // Dialog References
+  private stockDialogRef: MatDialogRef<StockAdjustmentDialog, boolean> | null = null;
+
+  private statusDialogRef: MatDialogRef<unknown, boolean> | null = null;
 
   // Inventory Summary Cards
   readonly inventoryCards = computed<InventorySummaryCard[]>(() => {
@@ -192,15 +201,18 @@ export class Products implements OnInit {
           switch (stock) {
             case 'in-stock':
               matchesStock = product.stockQuantity > this.lowStockThreshold;
+
               break;
 
             case 'low-stock':
               matchesStock =
                 product.stockQuantity > 0 && product.stockQuantity <= this.lowStockThreshold;
+
               break;
 
             case 'out-of-stock':
               matchesStock = product.stockQuantity === 0;
+
               break;
           }
         }
@@ -217,130 +229,75 @@ export class Products implements OnInit {
     return this.filteredProducts().slice(start, start + this.pageSize());
   });
 
-  // Stock Adjustment State
-  readonly selectedProduct = signal<Product | null>(null);
-
-  readonly adjustmentType = signal<StockAdjustmentType>('INCREASE');
-
-  readonly adjustmentQuantity = signal<number | null>(1);
-
-  readonly adjustmentReason = signal<StockAdjustmentReason>('RESTOCK');
-
-  readonly isUpdatingStock = signal(false);
-
-  readonly stockError = signal<string | null>(null);
-
-  readonly pendingAdjustment = signal<StockAdjustmentRequest | null>(null);
-
-  private stockDialogRef: MatDialogRef<unknown> | null = null;
-
-  // Adjustment Reasons
-  readonly adjustmentReasons = computed<
-    {
-      value: StockAdjustmentReason;
-      label: string;
-    }[]
-  >(() => {
-    if (this.adjustmentType() === 'INCREASE') {
-      return [
-        {
-          value: 'RESTOCK',
-
-          label: 'New Stock Received',
-        },
-
-        {
-          value: 'CORRECTION',
-
-          label: 'Inventory Correction',
-        },
-      ];
-    }
-
-    return [
-      {
-        value: 'DAMAGED',
-
-        label: 'Damaged Products',
-      },
-
-      {
-        value: 'EXPIRED',
-
-        label: 'Expired Products',
-      },
-
-      {
-        value: 'LOST',
-
-        label: 'Lost Products',
-      },
-
-      {
-        value: 'CORRECTION',
-
-        label: 'Inventory Correction',
-      },
-    ];
-  });
-
-  // Calculate Signed Adjustment
-  readonly adjustment = computed(() => {
-    const quantity = this.adjustmentQuantity();
-
-    if (quantity === null || !Number.isSafeInteger(quantity) || quantity <= 0) {
-      return null;
-    }
-
-    return this.adjustmentType() === 'INCREASE' ? quantity : -quantity;
-  });
-
-  // Calculate Updated Stock Preview
-  readonly stockAfter = computed(() => {
-    const product = this.selectedProduct();
-
-    const adjustment = this.adjustment();
-
-    if (!product || adjustment === null) {
-      return null;
-    }
-
-    const stock = product.stockQuantity + adjustment;
-
-    if (!Number.isSafeInteger(stock) || stock < 0) {
-      return null;
-    }
-
-    return stock;
-  });
-
-  // Prevent Form Changes During Pending Request
-  readonly isAdjustmentLocked = computed(
-    () => this.isUpdatingStock() || this.pendingAdjustment() !== null,
-  );
-
-  // Validate Adjustment Submission
-  readonly canUpdateStock = computed(() => {
-    if (!this.selectedProduct() || this.isUpdatingStock()) {
-      return false;
-    }
-
-    // Retry Existing Request
-    if (this.pendingAdjustment()) {
-      return true;
-    }
-
-    return this.adjustment() !== null && this.stockAfter() !== null;
-  });
-
   // Component Initialization
   ngOnInit(): void {
+    this.initializeQueryParams();
+
     this.loadProducts();
+  }
+
+  // Validate Product Status Filter
+  private parseStatusFilter(value: string | null): ProductStatusFilter {
+    if (value === 'inactive' || value === 'all') {
+      return value;
+    }
+
+    return 'active';
+  }
+
+  // Validate Stock Filter
+  private parseStockFilter(value: string | null): StockFilter {
+    if (value === 'in-stock' || value === 'low-stock' || value === 'out-of-stock') {
+      return value;
+    }
+
+    return 'all';
+  }
+
+  // Read Dashboard Navigation Filters
+  private initializeQueryParams(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const status = this.parseStatusFilter(params.get('status'));
+
+      const stock = status === 'inactive' ? 'all' : this.parseStockFilter(params.get('stock'));
+
+      const filtersChanged = this.statusFilter() !== status || this.stockFilter() !== stock;
+
+      this.statusFilter.set(status);
+
+      this.stockFilter.set(stock);
+
+      if (filtersChanged) {
+        this.pageIndex.set(0);
+      }
+    });
+  }
+
+  // Synchronize Filters With URL
+  private syncFiltersToUrl(): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+
+      queryParams: {
+        status: this.statusFilter(),
+
+        stock: this.stockFilter() === 'all' ? null : this.stockFilter(),
+
+        // Clear Legacy Restock Parameter
+        adjustStock: null,
+      },
+
+      queryParamsHandling: 'merge',
+
+      replaceUrl: true,
+    });
   }
 
   // Load All Products
   loadProducts(): void {
-    if (this.isLoading()) return;
+    if (this.isLoading() || this.statusUpdatingId()) {
+      return;
+    }
 
     this.isLoading.set(true);
 
@@ -351,7 +308,9 @@ export class Products implements OnInit {
       .pipe(
         takeUntilDestroyed(this.destroyRef),
 
-        finalize(() => this.isLoading.set(false)),
+        finalize(() => {
+          this.isLoading.set(false);
+        }),
       )
       .subscribe({
         next: (products) => {
@@ -377,7 +336,7 @@ export class Products implements OnInit {
 
   // Filter Products By Active Status
   onStatusChange(event: Event): void {
-    if (this.isLoading() || this.deletingId()) {
+    if (this.isLoading() || this.statusUpdatingId()) {
       return;
     }
 
@@ -397,11 +356,13 @@ export class Products implements OnInit {
     }
 
     this.pageIndex.set(0);
+
+    this.syncFiltersToUrl();
   }
 
   // Filter Products By Stock Availability
   onStockFilterChange(event: Event): void {
-    if (this.isLoading() || this.statusFilter() === 'inactive') {
+    if (this.isLoading() || this.statusUpdatingId() || this.statusFilter() === 'inactive') {
       return;
     }
 
@@ -421,11 +382,13 @@ export class Products implements OnInit {
     this.stockFilter.set(stock);
 
     this.pageIndex.set(0);
+
+    this.syncFiltersToUrl();
   }
 
   // Filter By Inventory Summary Card
   onSummaryFilter(filter: StockFilter): void {
-    if (this.isLoading() || this.error()) {
+    if (this.isLoading() || this.error() || this.statusUpdatingId()) {
       return;
     }
 
@@ -436,6 +399,8 @@ export class Products implements OnInit {
     this.search.set('');
 
     this.pageIndex.set(0);
+
+    this.syncFiltersToUrl();
   }
 
   // Reset All Filters
@@ -447,6 +412,8 @@ export class Products implements OnInit {
     this.stockFilter.set('all');
 
     this.pageIndex.set(0);
+
+    this.syncFiltersToUrl();
   }
 
   // Pagination
@@ -465,226 +432,127 @@ export class Products implements OnInit {
     return `${baseUrl}/${imagePath}`;
   }
 
-  // Open Stock Adjustment Dialog
-  openStockDialog(product: Product, template: TemplateRef<unknown>): void {
-    if (this.stockDialogRef) return;
+  // Open Reusable Stock Adjustment Dialog
+  openStockDialog(product: Product): void {
+    if (
+      this.stockDialogRef ||
+      this.statusDialogRef ||
+      this.statusUpdatingId() ||
+      this.isLoading()
+    ) {
+      return;
+    }
 
-    this.selectedProduct.set(product);
+    const dialogRef = this.dialog.open<StockAdjustmentDialog, StockAdjustmentDialogData, boolean>(
+      StockAdjustmentDialog,
+      {
+        width: '520px',
 
-    this.adjustmentType.set('INCREASE');
+        maxWidth: '95vw',
 
-    this.adjustmentQuantity.set(1);
+        disableClose: true,
 
-    this.adjustmentReason.set('RESTOCK');
+        data: {
+          productId: product.productId,
 
-    this.pendingAdjustment.set(null);
-
-    this.stockError.set(null);
-
-    const dialogRef = this.dialog.open(template, {
-      width: '520px',
-
-      maxWidth: '95vw',
-
-      disableClose: true,
-    });
+          activeOnly: false,
+        },
+      },
+    );
 
     this.stockDialogRef = dialogRef;
 
     dialogRef
       .afterClosed()
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
+      .subscribe((updated) => {
         this.stockDialogRef = null;
 
-        this.selectedProduct.set(null);
-
-        this.stockError.set(null);
-      });
-  }
-
-  // Change Adjustment Type
-  changeAdjustmentType(type: StockAdjustmentType): void {
-    if (this.isAdjustmentLocked()) return;
-
-    this.adjustmentType.set(type);
-
-    this.adjustmentReason.set(type === 'INCREASE' ? 'RESTOCK' : 'DAMAGED');
-
-    this.stockError.set(null);
-  }
-
-  // Change Adjustment Quantity
-  onQuantityChange(event: Event): void {
-    if (this.isAdjustmentLocked()) return;
-
-    const input = event.target as HTMLInputElement;
-
-    this.adjustmentQuantity.set(Number.isNaN(input.valueAsNumber) ? null : input.valueAsNumber);
-
-    this.stockError.set(null);
-  }
-
-  // Change Adjustment Reason
-  onReasonChange(event: Event): void {
-    if (this.isAdjustmentLocked()) return;
-
-    const select = event.target as HTMLSelectElement;
-
-    const reason = this.adjustmentReasons().find((item) => item.value === select.value);
-
-    if (!reason) return;
-
-    this.adjustmentReason.set(reason.value);
-
-    this.stockError.set(null);
-  }
-
-  // Close Stock Adjustment Dialog
-  closeStockDialog(): void {
-    if (this.isAdjustmentLocked()) return;
-
-    this.stockDialogRef?.close();
-  }
-
-  // Update Product Stock
-  updateStock(): void {
-    if (!this.canUpdateStock()) return;
-
-    const product = this.selectedProduct();
-
-    if (!product) return;
-
-    const existingRequest = this.pendingAdjustment();
-
-    let payload = existingRequest;
-
-    // Generate Request ID Only For New Adjustment
-    if (!payload) {
-      const adjustment = this.adjustment();
-
-      if (adjustment === null) return;
-
-      payload = {
-        adjustmentRequestId: crypto.randomUUID(),
-
-        adjustment,
-
-        reason: this.adjustmentReason(),
-      };
-
-      this.pendingAdjustment.set(payload);
-    }
-
-    this.isUpdatingStock.set(true);
-
-    this.stockError.set(null);
-
-    this.inventoryService
-      .updateProductStock(product.productId, payload)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-
-        finalize(() => this.isUpdatingStock.set(false)),
-      )
-      .subscribe({
-        next: (response) => {
-          // Reset Successful Request
-          this.pendingAdjustment.set(null);
-
-          this.stockDialogRef?.close();
-
-          // Show Success Message
-          this.snackBar.open(response.message, 'Close', {
-            duration: 3000,
-          });
-
-          // Fetch Latest Product Stock
+        // Refresh Product List After Successful Adjustment
+        if (updated === true) {
           this.loadProducts();
-        },
-
-        error: (error: unknown) => {
-          const message = this.getErrorMessage(error, 'Unable to update product stock.');
-
-          // Definitive Rejection From Backend
-          const rejected =
-            error instanceof HttpErrorResponse &&
-            (error.status === 409 ||
-              (!existingRequest && [400, 401, 403, 404, 422].includes(error.status)));
-
-          if (rejected) {
-            this.pendingAdjustment.set(null);
-
-            // Update Stock If Backend Provides It
-            const availableQuantity = error.error?.availableQuantity;
-
-            if (Number.isSafeInteger(availableQuantity) && availableQuantity >= 0) {
-              this.selectedProduct.set({
-                ...product,
-
-                stockQuantity: availableQuantity,
-              });
-            }
-
-            this.stockError.set(message);
-
-            this.loadProducts();
-
-            return;
-          }
-
-          // Unknown Result: Preserve Request ID
-          this.stockError.set(
-            `${message} Retry the same request to avoid duplicate stock adjustment.`,
-          );
-        },
+        }
       });
   }
 
-  // Deactivate Product (Soft Delete)
-  deleteProduct(product: Product): void {
-    if (this.deletingId() || !product.isActive) {
+  // Open Product Status Confirmation Dialog
+  openProductStatusDialog(
+    product: Product,
+    template: TemplateRef<unknown>,
+    activate: boolean,
+  ): void {
+    if (
+      this.statusDialogRef ||
+      this.stockDialogRef ||
+      this.statusUpdatingId() ||
+      this.isLoading() ||
+      product.isActive === activate
+    ) {
       return;
     }
 
-    const confirmed = window.confirm(`Are you sure you want to deactivate "${product.title}"?`);
+    const dialogRef = this.dialog.open<
+      unknown,
+      {
+        product: Product;
+        activate: boolean;
+      },
+      boolean
+    >(template, {
+      width: '460px',
 
-    if (!confirmed) return;
+      maxWidth: '95vw',
 
-    this.deletingId.set(product.productId);
+      autoFocus: 'first-tabbable',
+
+      data: {
+        product,
+
+        activate,
+      },
+    });
+
+    this.statusDialogRef = dialogRef;
+
+    dialogRef
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((confirmed) => {
+        this.statusDialogRef = null;
+
+        if (confirmed !== true) {
+          return;
+        }
+
+        if (activate) {
+          this.reactivateProduct(product);
+        } else {
+          this.deleteProduct(product);
+        }
+      });
+  }
+
+  // Deactivate Product
+  private deleteProduct(product: Product): void {
+    if (this.statusUpdatingId() || this.isLoading() || this.stockDialogRef || !product.isActive) {
+      return;
+    }
+
+    this.statusUpdatingId.set(product.productId);
 
     this.productService
       .deleteProduct(product.productId)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
 
-        finalize(() => this.deletingId.set(null)),
+        finalize(() => {
+          this.statusUpdatingId.set(null);
+        }),
       )
       .subscribe({
         next: (response) => {
-          // Update Product Active Status
-          this.products.update((products) =>
-            products.map((item) =>
-              item.productId === product.productId
-                ? {
-                    ...item,
+          this.applyProductStatus(product.productId, false);
 
-                    isActive: false,
-                  }
-                : item,
-            ),
-          );
-
-          // Adjust Pagination
-          const lastPage = Math.max(
-            0,
-
-            Math.ceil(this.filteredProducts().length / this.pageSize()) - 1,
-          );
-
-          this.pageIndex.update((page) => Math.min(page, lastPage));
-
-          // Show Success Message
           this.snackBar.open(response.message, 'Close', {
             duration: 3000,
           });
@@ -700,6 +568,67 @@ export class Products implements OnInit {
           );
         },
       });
+  }
+
+  // Reactivate Product
+  private reactivateProduct(product: Product): void {
+    if (this.statusUpdatingId() || this.isLoading() || this.stockDialogRef || product.isActive) {
+      return;
+    }
+
+    this.statusUpdatingId.set(product.productId);
+
+    this.productService
+      .reactivateProduct(product.productId)
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+
+        finalize(() => {
+          this.statusUpdatingId.set(null);
+        }),
+      )
+      .subscribe({
+        next: (response) => {
+          this.applyProductStatus(
+            product.productId,
+
+            response.product.isActive,
+
+            response.product.stockQuantity,
+          );
+
+          this.snackBar.open(response.message, 'Close', {
+            duration: 3000,
+          });
+        },
+
+        error: (error: unknown) => {
+          this.snackBar.open(this.getErrorMessage(error, 'Unable to activate product.'), 'Close', {
+            duration: 3000,
+          });
+        },
+      });
+  }
+
+  // Update Local Product Status And Pagination
+  private applyProductStatus(productId: string, isActive: boolean, stockQuantity?: number): void {
+    this.products.update((products) =>
+      products.map((product) =>
+        product.productId === productId
+          ? {
+              ...product,
+
+              isActive,
+
+              ...(stockQuantity === undefined ? {} : { stockQuantity }),
+            }
+          : product,
+      ),
+    );
+
+    const lastPage = Math.max(0, Math.ceil(this.filteredProducts().length / this.pageSize()) - 1);
+
+    this.pageIndex.update((page) => Math.min(page, lastPage));
   }
 
   // Extract API Error

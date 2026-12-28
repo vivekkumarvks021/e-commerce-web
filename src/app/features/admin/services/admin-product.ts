@@ -16,6 +16,11 @@ interface AdminProductResponse {
   message: string;
 }
 
+interface ReactivateProductResponse extends AdminProductResponse {
+  product: Pick<Product, 'productId' | 'isActive' | 'stockQuantity'>;
+  alreadyActive: boolean;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -65,6 +70,24 @@ export class AdminProductService {
         map((response) => {
           if (!response.success) {
             throw new Error(response.message);
+          }
+
+          return response;
+        }),
+      );
+  }
+
+  // Reactivate Product
+  reactivateProduct(productId: string) {
+    return this.http
+      .patch<ReactivateProductResponse>(
+        `${this.apiUrl}/${encodeURIComponent(productId)}/reactivate`,
+        {},
+      )
+      .pipe(
+        map((response) => {
+          if (!response.success) {
+            throw new Error(response.message || 'Unable to activate product.');
           }
 
           return response;
